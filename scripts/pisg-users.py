@@ -34,6 +34,10 @@ OUT_DIR = os.path.join(PISG_DIR, "output", "u")
 MIN_LINES = 20
 BASE = os.environ.get("PISG_BASE_URL", "").rstrip("/")      # where the statistics are served, e.g. /undernet
 SITE = os.environ.get("PISG_SITE_NAME", "pisg")             # name shown in the page title
+LEGAL = os.environ.get("PISG_LEGAL_URL", BASE).rstrip("/")    # where privacy, terms and cookies are (the site root, say "")
+SITE_HOME = os.environ.get("PISG_SITE_HOME", "")                # the main site, first crumb of the bar ("/")
+NAV_LINKS = os.environ.get("PISG_NAV_LINKS", "")              # "Commands|/commands|Commandes Docs|https://pisg.github.io": links at the end of the bar
+NETWORK_NAME = os.environ.get("PISG_NETWORK_NAME", "")             # label of the link to the page of all the channels ("Undernet")
 AUTO_CFG = "aliases.auto.cfg"
 
 spec = importlib.util.spec_from_file_location("periods", os.path.join(PISG_DIR, "scripts", "pisg-periods.py"))
@@ -302,6 +306,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-app
 a{color:var(--c)}
 header{position:sticky;top:0;z-index:5;display:flex;gap:1rem;align-items:center;padding:.6rem 1rem;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
 header .sp{flex:1}header a{text-decoration:none;font-weight:700;color:var(--a)}
+.sepc{color:var(--muted);opacity:.7}.hl{color:var(--muted)!important;font-weight:600!important;font-size:.9rem}.hl:hover{color:var(--fg)!important}html[lang="fr"] .en{display:none}html:not([lang="fr"]) .fr{display:none}
 .lang button{background:none;border:1px solid var(--line);color:var(--muted);padding:.15rem .55rem;border-radius:6px;cursor:pointer;font:inherit}
 .lang button.on{color:var(--fg);border-color:var(--a)}
 main{max-width:940px;margin:1.5rem auto 3rem;padding:0 1rem}
@@ -423,6 +428,24 @@ KIT_CSS = layout_file("sitekit.css")                 # light / dark, skip link, 
 KIT_JS = layout_file("sitekit.js")
 THEME_INIT = ("<script>(function(){var t=null;try{t=localStorage.getItem('pisg-theme')}catch(e){}"
               "document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark')})()</script>")
+
+
+def header_bits():
+    """The crumb before the network link and the links after it, from the environment."""
+    crumb = ""
+    if re.match(r"^(/[\w.\-/]*|https?://[^\s\"'<>]+)$", SITE_HOME):
+        crumb = '<a class="mainsite" href="%s">%s</a><span class="sepc" aria-hidden="true">&rsaquo;</span>' % (html.escape(SITE_HOME), html.escape(SITE))
+    links = []
+    for item in NAV_LINKS.split():
+        parts = item.split("|")
+        if len(parts) >= 2 and re.match(r"^(/[\w.\-/#]*|https?://[^\s\"'<>]+)$", parts[1]) and parts[0]:
+            ext = ' target="_blank" rel="noopener"' if parts[1].startswith("http") else ""
+            links.append('<a class="hl" href="%s"%s><span class="en">%s</span><span class="fr">%s</span></a>' % (
+                html.escape(parts[1]), ext, html.escape(parts[0].replace("_", " ")), html.escape((parts[2] if len(parts) > 2 else parts[0]).replace("_", " "))))
+    return crumb, "".join(links)
+
+
+HOME_CRUMB, HOME_LINKS = header_bits()
 
 
 def level(v, top):
@@ -608,7 +631,7 @@ def render(key, s, ctx):
     return (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n'
         '<meta name="robots" content="noindex"><title>%s - %s</title>%s<style>%s</style></head><body>\n'
-        '<header><a href="%s/" data-t="back">%s</a><span class="sp"></span>'
+        '<header>%s<a href="%s/"%s>%s</a><span class="sp"></span>%s'
         '<span class="lang"><button data-l="en">EN</button> <button data-l="fr">FR</button></span></header>\n<main>\n'
         '<div class="top">%s<div><h1>%s</h1>%s%s%s%s</div></div>\n'
         '<div class="cards">%s</div>\n'
@@ -620,9 +643,9 @@ def render(key, s, ctx):
         '<h2 data-t="chans">%s</h2><div class="panel">%s</div>\n'
         '%s\n'
         '<footer><span data-t="note">%s</span> <a href="%s/privacy" data-t="priv">%s</a> · <span data-t="updated">%s</span> %s</footer>\n'
-        '</main>\n<script>window.PISG_KIT={root:"../"};%s</script><script>%s</script></body></html>\n'
+        '</main>\n<script>window.PISG_KIT={root:"../",legal:"%s/"};%s</script><script>%s</script></body></html>\n'
     ) % (
-        e(nick), e(SITE), THEME_INIT, KIT_CSS + CSS, BASE, TEXT["en"]["back"],
+        e(nick), e(SITE), THEME_INIT, KIT_CSS + CSS, HOME_CRUMB, BASE, "" if NETWORK_NAME else ' data-t="back"', e(NETWORK_NAME) or TEXT["en"]["back"], HOME_LINKS,
         '<img src="%s" alt="">' % e(pic) if pic else "", e(nick), badge_html,
         '<div class="meta"><span data-t="aka">%s</span>: %s</div>' % (TEXT["en"]["aka"], e(", ".join(own))) if own else "",
         '<div class="bio">%s</div>' % e(bio) if bio else "",
@@ -636,8 +659,8 @@ def render(key, s, ctx):
         h("history"), hist, hist_ax,
         TEXT["en"]["chans"], chan_html,
         partner_html,
-        TEXT["en"]["note"], BASE, TEXT["en"]["priv"], TEXT["en"]["updated"], updated,
-        KIT_JS, js,
+        TEXT["en"]["note"], LEGAL, TEXT["en"]["priv"], TEXT["en"]["updated"], updated,
+        LEGAL, KIT_JS, js,
     )
 
 
@@ -661,6 +684,22 @@ def profile_card(key, s, ctx):
         "bio": info.get("bio", "")[:160],
         "ch": [[c, n, ctx["ranks"][c][key][0], ctx["ranks"][c][key][1]] for c, n in top],
     }
+
+
+def publish_network(out_dir):
+    """Copy the bot's list of popular channels (pisg-netlist.tcl) next to the pages, after checking it."""
+    src = os.environ.get("PISG_NETLIST", "")
+    if not src or not os.path.isfile(src):
+        return
+    try:
+        with open(src, encoding="utf-8") as fh:
+            data = json.load(fh)
+        rows = [{"n": str(r["n"])[:50], "u": int(r["u"]), "t": str(r.get("t", ""))[:200]}
+                for r in data["channels"] if re.match(r"^[#&][^\s,\x07]{1,49}$", str(r["n"]))]
+        out = {"network": str(data.get("network", ""))[:40], "updated": int(data["updated"]), "channels": rows}
+    except (OSError, ValueError, KeyError, TypeError):
+        return                                          # a half-written or foreign file: keep the page we have
+    write_atomic(os.path.join(out_dir, "network.json"), json.dumps(out, separators=(",", ":")))
 
 
 def overview(stats, keep_keys, names, disp, badges, today):
@@ -710,6 +749,7 @@ def main():
             os.remove(os.path.join(OUT_DIR, f))
     write_atomic(os.path.join(os.path.dirname(OUT_DIR), "overview.json"),
                  json.dumps(overview(stats, keep_keys, names, disp, badges, today), separators=(",", ":")))
+    publish_network(os.path.dirname(OUT_DIR))
     print("user pages: %d" % len([f for f in keep if f.endswith(".html")]))
 
 

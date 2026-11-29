@@ -432,6 +432,26 @@ HTML
 # (scripts/pisg-periods.py writes them); the French pages are the same names in fr/. Links use the
 # names the web server shows (no ".html"). Option SiteNav="0" switches the bar off.
 # Returns { html => the bar with its CSS and script, label => name of the period, '' for all }.
+# Which period pages exist for a channel page, as { day => 1, ... }, or undef when periods.json is not there.
+my %PERIODS;
+sub _periods_of
+{
+    my ($self, $base) = @_;
+    my $dir = $self->_stats_dir;
+    unless ($PERIODS{$dir}) {
+        my $data = {};
+        if (open(my $fh, '<', "$dir/periods.json")) {
+            local $/;
+            my $text = <$fh>;
+            close $fh;
+            $data = eval { JSON::PP->new->decode($text) } || {};
+        }
+        $PERIODS{$dir} = $data;
+    }
+    return undef unless %{ $PERIODS{$dir} };
+    return { map { $_ => 1 } @{ $PERIODS{$dir}{$base} || [] } };
+}
+
 sub _sitenav
 {
     my $self = shift;
@@ -447,8 +467,8 @@ sub _sitenav
          ['week',  'Week',     'Last 7 days'],                       ['month', 'Month', 'Last 30 days'],
          ['year',  'Year',     'Last 365 days']);
     my %text = $fr
-      ? (nav => 'Navigation', chan => 'Canal', per => 'Période', lang => 'Langue', home => 'Tous les canaux')
-      : (nav => 'Navigation', chan => 'Channel', per => 'Period', lang => 'Language', home => 'All channels');
+      ? (nav => 'Navigation', chan => 'Canal', per => 'Période', lang => 'Langue', home => 'Tous les canaux', site => 'Retour au site principal', net => 'Tous les canaux du réseau')
+      : (nav => 'Navigation', chan => 'Channel', per => 'Period', lang => 'Language', home => 'All channels', site => 'Back to the main site', net => 'All the channels of the network');
 
     my $cur = $self->{cfg}->{period} || '';
     my $out = $self->{outfile_final} || $self->{cfg}->{outputfile};
@@ -467,11 +487,16 @@ sub _sitenav
         elsif ($cur =~ /^(\d{4})$/) { $label = $1 }
     }
     my $suffix = $cur ne '' ? "-$cur" : '';
+    # periods.json (scripts/pisg-periods.py) says which day / week / month / year pages exist for this channel: a period
+    # without a page is shown but is not a link, so no button of the bar leads to a missing page
+    my $have = $self->_periods_of($base);
     my $buttons = join('', map {
         my ($key, $name, $tip) = @$_;
         $label = $name if $key ne '' and $key eq $cur;
-        '<a href="' . $base . ($key ne '' ? "-$key" : '') . '" data-period="' . $key . '" title="' . $tip . '"'
-            . ($key eq $cur ? ' class="active" aria-current="page"' : '') . '>' . $name . '</a>';
+        ($key ne '' and $have and not $have->{$key} and $key ne $cur)
+          ? '<span class="off" data-period="' . $key . '" aria-disabled="true" title="' . $tip . '">' . $name . '</span>'
+          : '<a href="' . $base . ($key ne '' ? "-$key" : '') . '" data-period="' . $key . '" title="' . $tip . '"'
+              . ($key eq $cur ? ' class="active" aria-current="page"' : '') . '>' . $name . '</a>';
     } @periods);
 
     my ($root, $en_href, $fr_href) = $fr ? ('../', "../$base$suffix", "$base$suffix")
@@ -480,18 +505,44 @@ sub _sitenav
               . '<a lang="fr" hreflang="fr" data-lang="fr" href="' . $fr_href . '" title="Français"' . ($fr ? ' class="active" aria-current="true"' : '') . '>FR</a>';
 
     (my $brand = $self->{cfg}->{sitename}) =~ s/[&<>"]//g;
+    # Where this page sits: the main site (option SiteHome), then the network (the page of all the channels), then this channel.
+    my $netpage = $fr ? '../' : './';
+    my $sitehome = $self->{cfg}->{sitehome};
+    my $crumbs;
+    if (defined $sitehome and $sitehome =~ m{^(?:/[\w.\-/]*|https?://[^\s"'<>]+)$}) {
+        (my $net = $self->{cfg}->{networkname} || $text{home}) =~ s/[&<>"]//g;
+        $crumbs = '<a class="sn-brand" href="' . $sitehome . '" title="' . $text{site} . '"><i aria-hidden="true">&#9638;</i>' . $brand . '</a>'
+                . '<span class="sn-sep" aria-hidden="true">&rsaquo;</span>'
+                . '<a class="sn-net" href="' . $netpage . '" title="' . $text{net} . '">' . $net . '</a>'
+                . '<span class="sn-sep" aria-hidden="true">&rsaquo;</span>';
+    } else {
+        $crumbs = '<a class="sn-brand" href="' . $netpage . '" title="' . $text{home} . '">' . $brand . '</a>';
+    }
+    # NavLinks="Commands|/commands|Commandes Docs|https://pisg.github.io": more links, shown at the end of the bar (and in the footer)
+    my $links = '';
+    for my $item (split ' ', $self->{cfg}->{navlinks} // '') {
+        my ($l, $u, $lfr) = split /\|/, $item;
+        next unless defined $u and $u =~ m{^(?:/[\w.\-/#]*|https?://[^\s"'<>]+)$} and length $l;
+        (my $label = ($fr && length($lfr // '') ? $lfr : $l)) =~ s/_/ /g;
+        $label =~ s/[&<>"]//g;
+        $links .= '<a class="sn-link" href="' . $u . '"' . ($u =~ m{^https?://} ? ' target="_blank" rel="noopener"' : '') . '>' . $label . '</a>';
+    }
+
+    $self->{sitenav_foot} = ($crumbs =~ /sn-net/ ? '<a href="' . $sitehome . '">' . $brand . '</a><a href="' . $netpage . '">' . ($self->{cfg}->{networkname} || $text{home}) . '</a>' : '<a href="' . $netpage . '">' . $text{home} . '</a>') . $links;
     my $html = '<nav class="sitenav" id="sitenav" aria-label="' . $text{nav} . '" data-base="' . $base . '" data-period="' . $cur
         . '" data-lang="' . ($fr ? 'fr' : 'en') . '" data-root="' . $root . '">'
-        . '<a class="sn-brand" href="' . ($fr ? '../' : './') . '" title="' . $text{home} . '">' . $brand . '</a>'
+        . $crumbs
         . '<select class="sn-chan" id="sn-chan" aria-label="' . $text{chan} . '"><option selected>' . $self->_ins_esc($self->{cfg}->{channel}) . '</option></select>'
         . '<div class="sn-periods" id="sn-periods" role="group" aria-label="' . $text{per} . '">' . $buttons . '</div>'
         . '<div class="sn-langs" id="sn-langs" role="group" aria-label="' . $text{lang} . '">' . $langs . '</div>'
-        . '<div class="sn-archive" id="sn-archive" hidden></div></nav>'
+        . '<div class="sn-archive" id="sn-archive" hidden></div>' . (length $links ? '<div class="sn-links" role="group" aria-label="' . $text{nav} . '">' . $links . '</div>' : '') . '</nav>'
         . '<style type="text/css" id="sitenav-css">' . $self->_ins_slurp('sitenav.css') . '</style>'
         . '<script>' . $self->_ins_slurp('sitenav.js') . '</script>';
     # The usual kit of a public site (layout/sitekit.*): light/dark switch, skip link, notice, profile cards
     my $kit = $self->_ins_slurp('sitekit.js');
-    $html .= '<script>window.PISG_KIT={root:"' . $root . '"};' . $kit . '</script>' if length $kit;
+    my $pu = $self->{cfg}->{privacyurl};
+    my $legal = (defined $pu and $pu =~ m{^(/(?:[\w.\-]+/)*)[^/]*$}) ? ',legal:"' . $1 . '"' : '';     # the legal pages live at the site root
+    $html .= '<script>window.PISG_KIT={root:"' . $root . '"' . $legal . '};' . $kit . '</script>' if length $kit;
     return { html => $html, label => $label };
 }
 
@@ -564,21 +615,25 @@ sub _htmlfooter
     my $privacy_url = $self->{cfg}->{privacyurl};
     if (defined $privacy_url and $privacy_url =~ m{^[\w.\-/]+$}) {
         my $fr = uc($self->{cfg}->{lang} || 'EN') eq 'FR';
-        my $up = $fr ? '../' : '';
+        my $abs = $privacy_url =~ m{^/};                      # an address from the site root, like /privacy: the same for every page
+        my $up = ($fr && !$abs) ? '../' : '';
         (my $dir = $self->{cfg}->{outputfile}) =~ s{/[^/]*$}{};
         (my $where = $privacy_url) =~ s{[^/]*$}{};
         my @links = ([ $privacy_url, $fr ? 'Confidentialit&eacute; et donn&eacute;es personnelles' : 'Privacy and personal data', $fr ? '#fr' : '#en' ]);
         # With pages named terms.html and cookies.html next to it, their links come too.
-        push @links, [ $where . 'terms',   $fr ? 'Conditions d&#39;utilisation' : 'Terms of use', '' ] if -e "$dir/${where}terms.html";
-        push @links, [ $where . 'cookies', $fr ? 'T&eacute;moins et stockage local' : 'Cookies and local storage', '' ] if -e "$dir/${where}cookies.html";
+        push @links, [ $where . 'terms',   $fr ? 'Conditions d&#39;utilisation' : 'Terms of use', '' ] if $abs or -e "$dir/${where}terms.html";
+        push @links, [ $where . 'cookies', $fr ? 'T&eacute;moins et stockage local' : 'Cookies and local storage', '' ] if $abs or -e "$dir/${where}cookies.html";
         $privacy_div = qq(\t<div id="privacy_link">) . join(' &middot; ', map { qq(<a href="$up$_->[0]$_->[2]">$_->[1]</a>) } @links) . qq(</div>\n);
     }
+
+    my $site_div = length($self->{sitenav_foot} // '') ? qq(	<div id="site_links">) . $self->{sitenav_foot} . qq(</div>
+) : '';
 
     _html( <<HTML );
 <div id="footer" class="small">
 	<div id="stats_gen">$stats_gen</div>
 	<div id="stats_text">$stats_text</div>
-$privacy_div</div>
+$site_div$privacy_div</div>
 HTML
 
     _html( sprintf( qq(<!-- NFiles = "%s"; Format = "%s"; Lang = "%s"; LangFile = "%s"; Charset = "%s"; LogCharset = "%s"; LogCharsetFallback = "%s"; LogPrefix = "%s"; LogSuffix = "%s"; NickTracking = "%s"; TimeOffset = "%s" -->),

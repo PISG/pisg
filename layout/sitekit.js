@@ -7,6 +7,7 @@
   "use strict";
   var K = window.PISG_KIT = window.PISG_KIT || {};
   var root = K.root || "";
+  var legal = K.legal !== undefined ? K.legal : root;                   // where the privacy, terms and cookies pages are
   var doc = document, de = doc.documentElement;
 
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -152,8 +153,8 @@
     var t = T[lang()];
     bar.querySelector("p").innerHTML = t.notice;
     var a = bar.querySelectorAll("a");
-    a[0].textContent = t.cookies; a[0].href = root + "cookies";
-    a[1].textContent = t.privacy; a[1].href = root + "privacy#" + lang();
+    a[0].textContent = t.cookies; a[0].href = legal + "cookies";
+    a[1].textContent = t.privacy; a[1].href = legal + "privacy#" + lang();
     bar.querySelector("button").textContent = t.ok;
   }
 
