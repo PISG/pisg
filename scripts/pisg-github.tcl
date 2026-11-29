@@ -11,8 +11,10 @@ namespace eval ghnotify {
     array set svc {
         chan   "#pisg"
         script "/home/chanstats/pisg/scripts/gh-notify.py"
+        state  "/home/chanstats/pisg/gh-notify.json"
         repo   "PISG/pisg"
         branch "master"
+        label  "PISG"
         mins   5
     }
 
@@ -20,7 +22,7 @@ namespace eval ghnotify {
         variable svc
         # a failed run is only logged; the next tick tries again
         if {[validchan $svc(chan)] && [botonchan $svc(chan)]} {
-            if {[catch {exec python3 $svc(script) --repo $svc(repo) --branch $svc(branch)} out]} {
+            if {[catch {exec python3 $svc(script) --repo $svc(repo) --branch $svc(branch) --label $svc(label) --state $svc(state)} out]} {
                 putlog "ghnotify: [string range $out 0 200]"
             } else {
                 foreach line [split $out "\n"] {

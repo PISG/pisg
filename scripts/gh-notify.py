@@ -5,12 +5,13 @@ Called by pisg-github.tcl on the eggdrop every few minutes; the Tcl script says 
 Nothing is printed on the very first run (it only remembers where the repo is), so a fresh install
 does not flood the channel.
 
-    gh-notify.py [--repo PISG/pisg] [--branch master] [--state FILE]
+    gh-notify.py [--repo PISG/pisg] [--branch master] [--label PISG] [--state FILE]
 
 State is one small JSON file: the newest commit and release already announced.
 """
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -34,9 +35,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default="PISG/pisg")
     ap.add_argument("--branch", default="master")
-    ap.add_argument("--state", default="/home/chanstats/pisg/gh-notify.json")
+    ap.add_argument("--label", default="")
+    ap.add_argument("--state", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "gh-notify.json"))
     a = ap.parse_args()
-    name = a.repo.split("/")[1]
+    name = a.label or a.repo.split("/")[1]
 
     try:
         with open(a.state) as fh:
@@ -73,7 +75,7 @@ def main():
     tmp = a.state + ".tmp"
     with open(tmp, "w") as fh:
         json.dump(state, fh)
-    import os
+
     os.replace(tmp, a.state)
     print("\n".join(lines))
 
