@@ -39,6 +39,7 @@ USER = re.compile(r"<user\s+([^>]*)>", re.I)
 ATTR = re.compile(r'(\w+)\s*=\s*(["\'])(.*?)\2')
 INCLUDE = re.compile(r'<include\s*=\s*(["\'])(.+?)\1\s*>')
 MSG = re.compile(rb"^\[(\d\d):\d\d(?::\d\d)?\] (?:<[@+%&~!]?([^>\s]+)>|Action: (\S+)|\* (\S+)) ?(.*)", re.S)
+NICKCHANGE = re.compile(rb"^\[\d\d:\d\d(?::\d\d)?\] (?:Nick change: (\S+) -> (\S+)|\*\*\* (\S+) is now known as (\S+))")
 DAY_FILE = re.compile(r"^(\d{4})-(\d\d)-(\d\d)\.log$")
 
 
@@ -109,24 +110,27 @@ class People:
 
 
 class Stats:
-    __slots__ = ("lines", "words", "chars", "hours", "chans", "months", "days", "first", "last", "shown")
+    __slots__ = ("lines", "words", "chars", "hours", "chans", "months", "days", "first", "last", "shown", "canon")
 
     def __init__(self):
         self.lines = self.words = self.chars = 0
         self.hours = [0] * 24
         self.chans, self.months, self.days = {}, {}, set()
         self.first = self.last = None
-        self.shown = ""
+        self.shown = self.canon = ""
 
 
-def add(stats, people, day, hour, nick, text, chan):
-    key = people.key(nick.decode("utf-8", "replace"))
-    if key in people.skip:
+def add(stats, tracker, day, hour, nick, text, chan):
+    nick = nick.decode("utf-8", "replace")
+    key = tracker.key(nick)
+    if key in tracker.skip:
         return
     s = stats.get(key)
     if s is None:
         s = stats[key] = Stats()
-        s.shown = nick.decode("utf-8", "replace")
+        s.shown = nick
+    if not s.canon and nick.lower() == key:
+        s.canon = nick
     s.lines += 1
     s.words += len(text.split())
     s.chars += len(text.rstrip(b"\r\n"))
@@ -141,12 +145,61 @@ def add(stats, people, day, hour, nick, text, chan):
         s.last = day
 
 
+class Tracker:
+    """pisg's NickTracking for one channel: "Nick change: A -> B" makes B the same person as A.
+
+    pisg keeps the first nick of a chain as the name on the page, and starts from the aliases of the
+    configuration for every channel. This copies add_alias() / find_alias() of modules/Pisg/Common.pm so the
+    nick a channel page shows is the nick this script writes a page for.
+    """
+
+    def __init__(self, people):
+        self.people = people
+        self.skip = people.skip
+        self.al = {}                                        # nicks learned from nick changes (lowercase -> person)
+
+    def known(self, low):
+        return self.al.get(low) or self.people.exact.get(low)
+
+    def key(self, nick):
+        low = nick.lower()
+        k = self.al.get(low)
+        if k is None:
+            k = self.people.key(nick)
+            if k != low:                                    # pisg stores what a wildcard alias found
+                self.al[low] = k
+        return k
+
+    def change(self, old, new):
+        n, a = self.key(old), self.key(new)
+        dn, da = self.known(n), self.known(a)
+        if dn is None:
+            if da is None:
+                self.al[n] = self.al[a] = n
+            else:
+                self.al[n] = da
+        elif da is None:
+            self.al[a] = dn
+
+
+def line_of(stats, tracker, day, line, chan):
+    m = MSG.match(line)
+    if m:
+        add(stats, tracker, day, int(line[1:3]), m.group(2) or m.group(3) or m.group(4), m.group(5), chan)
+        return
+    m = NICKCHANGE.match(line)
+    if m:
+        tracker.change((m.group(1) or m.group(3)).decode("utf-8", "replace"),
+                       (m.group(2) or m.group(4)).decode("utf-8", "replace"))
+
+
 def scan(people):
     stats, chans = {}, []
     for name, opts, logfiles in periods.channels(periods.read_cfg(periods.MAIN_CFG, set())):
         page = os.path.basename(opts["outputfile"])[:-5]
         chans.append((name, page))
         logdir = opts.get("_logdir", "")
+        tracker = Tracker(people)
         if logdir:
             for f in sorted(os.listdir(logdir)) if os.path.isdir(logdir) else ():
                 m = DAY_FILE.match(f)
@@ -155,19 +208,13 @@ def scan(people):
                 day = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
                 with open(os.path.join(logdir, f), "rb") as fh:
                     for line in fh:
-                        m2 = MSG.match(line)
-                        if m2:
-                            nick = m2.group(2) or m2.group(3) or m2.group(4)
-                            add(stats, people, day, int(line[1:3]), nick, m2.group(5), name)
+                        line_of(stats, tracker, day, line, name)
         else:
             for path in logfiles:
                 if not os.path.isfile(path):
                     continue
                 for day, line in periods.log_days(path):
-                    m2 = MSG.match(line)
-                    if m2:
-                        nick = m2.group(2) or m2.group(3) or m2.group(4)
-                        add(stats, people, day, int(line[1:3]), nick, m2.group(5), name)
+                    line_of(stats, tracker, day, line, name)
     return stats, dict(chans)
 
 
@@ -213,7 +260,7 @@ def bars(values, cls=""):
 
 def render(key, s, people, chans):
     info = people.info.get(key, {})
-    nick = info.get("nick") or s.shown
+    nick = info.get("nick") or s.canon or s.shown
     e = html.escape
     own = sorted(a for a in info.get("own", ()) if a.lower() != nick.lower() and "*" not in a)
     pic = info.get("pic", "")
@@ -280,7 +327,7 @@ def main():
     for key, s in stats.items():
         if s.lines < MIN_LINES:
             continue
-        name = safename(people.info.get(key, {}).get("nick") or s.shown) + ".html"
+        name = safename(people.info.get(key, {}).get("nick") or s.canon or key) + ".html"
         keep.add(name)
         tmp = os.path.join(OUT_DIR, name + ".tmp")
         with open(tmp, "w", encoding="utf-8") as fh:
