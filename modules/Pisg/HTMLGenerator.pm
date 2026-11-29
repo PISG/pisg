@@ -91,6 +91,14 @@ sub _create_output_inner
     my $fname = $self->{cfg}->{outputfile};
     $fname =~ s/\%t/$self->{cfg}->{outputtag}/g;
     $fname =~ s/\%l/$self->{cfg}->{lang}/g;
+    # Several languages: English keeps the name, the others go in a folder named after the language
+    # (fr/montreal.html), unless the name has a %l of its own.
+    if ($self->{cfg}->{outputfile} !~ /\%l/ and uc($self->{cfg}->{lang}) ne 'EN') {
+        my $d = lc $self->{cfg}->{lang};
+        $fname =~ s{([^/]+)$}{$d/$1};
+        (my $dir = $fname) =~ s{/[^/]+$}{};
+        mkdir $dir unless -d $dir;
+    }
     print "Now generating HTML ($self->{cfg}->{lang}) in $fname...\n"
         unless ($self->{cfg}->{silent});
 
@@ -257,6 +265,8 @@ sub _update_channel_index
     my $self = shift;
     my $name = $self->{cfg}->{channelindex};
     return if !defined $name or $name eq '' or lc($name) eq 'none';
+    return if $self->{cfg}->{period};   # day/week/month/year pages are not channels of their own
+    return if uc($self->{cfg}->{lang}) ne 'EN';   # one index, written from the English pages
     return unless eval { require JSON::PP; 1 };
 
     my $out = $self->{outfile_final} || $self->{cfg}->{outputfile};
@@ -375,10 +385,12 @@ sub _htmlheader
     }
 
     my $title = $self->_template_text('pagetitle1', %hash);
+    my $sitenav = $self->_sitenav;
+    $title .= " - " . $sitenav->{label} if $sitenav->{label};
     if($self->{cfg}->{colorscheme} ne "none") {
         _html( <<HTML );
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="@{[ lc $self->{cfg}->{lang} ]}">
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=$self->{cfg}->{charset}" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -390,8 +402,9 @@ $CSS
 HTML
     }
     # Optional way back to the landing page (option HomeLink): a relative page or an http(s) address.
+    _html($sitenav->{html}) if length $sitenav->{html};
     my $home = $self->{cfg}->{homelink};
-    if (defined $home and $home =~ m{^(?:[\w.\-/]+|https?://[^\s"'<>]+)$} and lc($home) ne 'none' and $self->{cfg}->{colorscheme} ne 'none') {
+    if (!length $sitenav->{html} and defined $home and $home =~ m{^(?:[\w.\-/]+|https?://[^\s"'<>]+)$} and lc($home) ne 'none' and $self->{cfg}->{colorscheme} ne 'none') {
         _html('<p class="homebar"><a class="homebtn" id="homebtn" href="' . $home . '"><span aria-hidden="true">&larr;</span> '
               . $self->_template_text('home_label') . '</a></p>');
     }
@@ -400,6 +413,73 @@ HTML
     _html('<span id="pagetitle3">' . $self->_template_text('pagetitle3', %hash) . '</span></p>');
     $self->_nav_marker;
 
+}
+
+# Site bar at the top of every page: way back to the landing page, a channel switcher, the
+# Tout / Jour / Semaine / Mois / Année buttons (All / Day / Week / Month / Year in English) and an
+# EN | FR switch. Option Period ("day", "week", "month", "year", or empty for the whole log) says
+# which page this is. The pages sit side by side as <channel>.html, <channel>-day.html and so on
+# (scripts/pisg-periods.py writes them); the French pages are the same names in fr/. Links use the
+# names the web server shows (no ".html"). Option SiteNav="0" switches the bar off.
+# Returns { html => the bar with its CSS and script, label => name of the period, '' for all }.
+sub _sitenav
+{
+    my $self = shift;
+    my %none = (html => '', label => '');
+    return \%none if !$self->{cfg}->{sitenav} or $self->{cfg}->{colorscheme} eq 'none';
+
+    my $fr = uc($self->{cfg}->{lang} || 'EN') eq 'FR';
+    my @periods = $fr
+      ? (['',      'Tout',     'Toute l\'histoire du canal'], ['day',   'Jour',   '24 dernières heures'],
+         ['week',  'Semaine',  '7 derniers jours'],           ['month', 'Mois',   '30 derniers jours'],
+         ['year',  'Année',    '365 derniers jours'])
+      : (['',      'All',      'The whole history of the channel'], ['day',   'Day',   'Last 24 hours'],
+         ['week',  'Week',     'Last 7 days'],                       ['month', 'Month', 'Last 30 days'],
+         ['year',  'Year',     'Last 365 days']);
+    my %text = $fr
+      ? (nav => 'Navigation', chan => 'Canal', per => 'Période', lang => 'Langue', home => 'Tous les canaux')
+      : (nav => 'Navigation', chan => 'Channel', per => 'Period', lang => 'Language', home => 'All channels');
+
+    my $cur = $self->{cfg}->{period} || '';
+    my $out = $self->{outfile_final} || $self->{cfg}->{outputfile};
+    my $base = $out;
+    $base =~ s{.*/}{};
+    $base =~ s{\.html?$}{}i;
+    $base =~ s{-(?:day|week|month|year|\d{4}(?:-W?\d\d)?)$}{} if $cur;
+    return \%none unless $base =~ m{^[A-Za-z0-9~_.-]+$};
+
+    my $label = '';
+    {   # archive pages: a calendar month, ISO week or year that is over
+        my @mon = $fr ? qw(janvier février mars avril mai juin juillet août septembre octobre novembre décembre)
+                      : qw(January February March April May June July August September October November December);
+        if ($cur =~ /^(\d{4})-(\d\d)$/ and $2 >= 1 and $2 <= 12) { $label = "$mon[$2 - 1] $1" }
+        elsif ($cur =~ /^(\d{4})-W(\d\d)$/) { $label = $fr ? "Semaine $2, $1" : "Week $2, $1" }
+        elsif ($cur =~ /^(\d{4})$/) { $label = $1 }
+    }
+    my $suffix = $cur ne '' ? "-$cur" : '';
+    my $buttons = join('', map {
+        my ($key, $name, $tip) = @$_;
+        $label = $name if $key ne '' and $key eq $cur;
+        '<a href="' . $base . ($key ne '' ? "-$key" : '') . '" data-period="' . $key . '" title="' . $tip . '"'
+            . ($key eq $cur ? ' class="active" aria-current="page"' : '') . '>' . $name . '</a>';
+    } @periods);
+
+    my ($root, $en_href, $fr_href) = $fr ? ('../', "../$base$suffix", "$base$suffix")
+                                         : ('',    "$base$suffix",    "fr/$base$suffix");
+    my $langs = '<a lang="en" hreflang="en" data-lang="en" href="' . $en_href . '" title="English"' . ($fr ? '' : ' class="active" aria-current="true"') . '>EN</a>'
+              . '<a lang="fr" hreflang="fr" data-lang="fr" href="' . $fr_href . '" title="Français"' . ($fr ? ' class="active" aria-current="true"' : '') . '>FR</a>';
+
+    (my $brand = $self->{cfg}->{sitename}) =~ s/[&<>"]//g;
+    my $html = '<nav class="sitenav" id="sitenav" aria-label="' . $text{nav} . '" data-base="' . $base . '" data-period="' . $cur
+        . '" data-lang="' . ($fr ? 'fr' : 'en') . '" data-root="' . $root . '">'
+        . '<a class="sn-brand" href="' . ($fr ? '../' : './') . '" title="' . $text{home} . '">' . $brand . '</a>'
+        . '<select class="sn-chan" id="sn-chan" aria-label="' . $text{chan} . '"><option selected>' . $self->_ins_esc($self->{cfg}->{channel}) . '</option></select>'
+        . '<div class="sn-periods" id="sn-periods" role="group" aria-label="' . $text{per} . '">' . $buttons . '</div>'
+        . '<div class="sn-langs" id="sn-langs" role="group" aria-label="' . $text{lang} . '">' . $langs . '</div>'
+        . '<div class="sn-archive" id="sn-archive" hidden></div></nav>'
+        . '<style type="text/css" id="sitenav-css">' . $self->_ins_slurp('sitenav.css') . '</style>'
+        . '<script>' . $self->_ins_slurp('sitenav.js') . '</script>';
+    return { html => $html, label => $label };
 }
 
 sub get_time
@@ -465,11 +545,22 @@ sub _htmlfooter
     my $stats_gen = $self->_template_text('stats_gen_by', %hash);
     my $stats_text = $self->_template_text('stats_gen_in', %hash);
 
+    # PrivacyUrl: link to the site's privacy policy (e.g. Quebec Law 25) on every page, in the page's language.
+    # The value is a page next to the statistics (it gets a "#en" / "#fr" anchor); empty means no link.
+    my $privacy_div = '';
+    my $privacy_url = $self->{cfg}->{privacyurl};
+    if (defined $privacy_url and $privacy_url =~ m{^[\w.\-/]+$}) {
+        my $fr = uc($self->{cfg}->{lang} || 'EN') eq 'FR';
+        my $href = ($fr ? '../' : '') . $privacy_url . ($fr ? '#fr' : '#en');
+        my $text = $fr ? 'Confidentialité et données personnelles' : 'Privacy and personal data';
+        $privacy_div = qq(\t<div id="privacy_link"><a href="$href">$text</a></div>\n);
+    }
+
     _html( <<HTML );
 <div id="footer" class="small">
 	<div id="stats_gen">$stats_gen</div>
 	<div id="stats_text">$stats_text</div>
-</div>
+$privacy_div</div>
 HTML
 
     _html( sprintf( qq(<!-- NFiles = "%s"; Format = "%s"; Lang = "%s"; LangFile = "%s"; Charset = "%s"; LogCharset = "%s"; LogCharsetFallback = "%s"; LogPrefix = "%s"; LogSuffix = "%s"; NickTracking = "%s"; TimeOffset = "%s" -->),
@@ -668,6 +759,32 @@ sub _activetimes
     }
 }
 
+# Link a nick to its personal page (u/<name>, written by scripts/pisg-users.py) when that page exists.
+# The file name is the nick in lowercase with every byte outside a-z 0-9 _ - written as ~hex, so a nick
+# with [ ] \ ` | ^ { } or accents is a plain, safe URL. The folder is listed once per run, not per nick.
+my %USERPAGES;
+sub _nicklink
+{
+    my ($self, $nick, $html) = @_;
+    my $dir = $self->{cfg}->{outputfile};
+    $dir =~ s{/[^/]*$}{};
+    $dir .= '/u';
+    $USERPAGES{$dir} ||= do {
+        my %have;
+        if (opendir(my $dh, $dir)) {
+            %have = map { $_ => 1 } grep { /\.html$/ } readdir($dh);
+            closedir($dh);
+        }
+        \%have;
+    };
+    my $bytes = $nick;
+    utf8::encode($bytes) if utf8::is_utf8($bytes);
+    (my $name = lc $bytes) =~ s/([^a-z0-9_-])/sprintf('~%02x', ord($1))/ge;
+    return $html unless $USERPAGES{$dir}{"$name.html"};
+    my $up = (uc($self->{cfg}->{lang}) ne 'EN' and $self->{cfg}->{outputfile} !~ /\%l/) ? '../' : '';
+    return "<a href=\"${up}u/$name\">$html</a>";
+}
+
 sub _activenicks
 {
     # The most active nicks (those who wrote most lines)
@@ -741,7 +858,7 @@ sub _activenicks
         if ($self->{users}->{userlinks}{$nick}) {
             $visiblenick = $self->_format_word($self->{users}->{userlinks}{$nick}, $nick);
         } else {
-            $visiblenick = $self->_format_word($nick);
+            $visiblenick = $self->_nicklink($nick, $self->_format_word($nick));
         }
 
         my $style = $self->generate_colors($c);

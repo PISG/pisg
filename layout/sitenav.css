@@ -1,0 +1,36 @@
+/* Site bar (HTMLGenerator::_sitenav). Colours come from the theme's variables, with plain fallbacks. */
+.sitenav { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px;
+  margin: 0 0 14px; padding: 8px 2px; text-align: left; background: var(--bg, #fff); border-bottom: 1px solid var(--line2, rgba(128,128,128,.4)); }
+.sn-brand, .sn-brand:link, .sn-brand:visited { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  font-weight: 700; letter-spacing: -.02em; text-decoration: none; color: inherit; }
+.sn-chan { max-width: 100%; padding: 5px 8px; font: inherit; font-size: 14px; color: inherit; background: var(--surface, var(--bg, #fff));
+  border: 1px solid var(--line2, rgba(128,128,128,.5)); border-radius: 6px; }
+.sn-periods { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.sn-periods a, .sn-periods a:link, .sn-periods a:visited { padding: 5px 12px; font-size: 14px; text-decoration: none; color: inherit;
+  border: 1px solid var(--line2, rgba(128,128,128,.5)); border-radius: 6px; }
+.sn-periods a:hover { background: var(--hover, rgba(128,128,128,.18)); }
+.sn-periods a.active, .sn-periods a.active:hover { background: var(--mark, #2a78d6); border-color: var(--mark, #2a78d6); color: #fff; font-weight: 600; }
+.sn-periods a.off { opacity: .35; pointer-events: none; }
+.sitenav a:focus-visible, .sn-chan:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* Narrow screens: the section bar sticks just under this one instead of on top of it. */
+@media (max-width: 999px) {
+  .pisg-nav { top: var(--sn-h, 52px) !important; }
+  .card { scroll-margin-top: calc(var(--sn-h, 52px) + 60px); }
+  .sn-periods { margin-left: 0; width: 100%; }
+}
+.sn-langs { display: flex; gap: 0; }
+.sn-langs a, .sn-langs a:link, .sn-langs a:visited { padding: 5px 9px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-decoration: none; color: inherit;
+  border: 1px solid var(--line2, rgba(128,128,128,.5)); }
+.sn-langs a:first-child { border-radius: 6px 0 0 6px; border-right-width: 0; }
+.sn-langs a:last-child { border-radius: 0 6px 6px 0; }
+.sn-langs a:hover { background: var(--hover, rgba(128,128,128,.18)); }
+.sn-langs a.active, .sn-langs a.active:hover { background: var(--fg, #171b21); border-color: var(--fg, #171b21); color: var(--bg, #fff); }
+.sn-langs a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.sn-archive { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-top: 2px; }
+.sn-archive[hidden] { display: none; }
+.sn-last, .sn-last:link, .sn-last:visited { padding: 4px 11px; font-size: 13px; text-decoration: none; color: inherit;
+  border: 1px solid var(--line2, rgba(128,128,128,.5)); border-radius: 999px; }
+a.sn-last:hover { background: var(--hover, rgba(128,128,128,.18)); }
+.sn-last.active, .sn-last.active:hover { background: var(--mark, #2a78d6); border-color: var(--mark, #2a78d6); color: #fff; font-weight: 600; }
+.sn-last.off { opacity: .35; cursor: default; }
+#privacy_link { margin-top: 6px; }
