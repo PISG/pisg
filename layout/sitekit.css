@@ -81,6 +81,7 @@ a.pu { text-decoration-style: dotted; text-underline-offset: 3px; }
   padding: 3px 6px; border-radius: 999px; background: var(--surface); }
 .uc-name { margin: 0 0 2px; font-size: 19px; font-weight: 750; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .uc-sub { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
+.uc-bio { margin: 0 0 10px; font-size: 13px; font-style: italic; overflow-wrap: anywhere; }
 .uc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 12px; padding: 9px 4px; border-radius: 10px; background: var(--bg); text-align: center; }
 .uc-stats b { display: block; font: 700 15px/1.2 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; }
 .uc-stats span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }

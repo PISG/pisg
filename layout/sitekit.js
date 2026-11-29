@@ -209,6 +209,7 @@
     var body = el("div", "uc-body");
     body.appendChild(el("h3", "uc-name", d.n));
     body.appendChild(el("p", "uc-sub", t.since + " " + fmtDate(d.first) + (d.pk !== undefined ? " · " + t.peak + " " + d.pk + "h" : "")));
+    if (d.bio) body.appendChild(el("p", "uc-bio", d.bio));
     var st = el("div", "uc-stats");
     [[num(d.lines), t.lines], [num(d.days), t.days], [ago(d.last), t.last]].forEach(function (x) {
       var s = el("div"); s.appendChild(el("b", "", x[0])); s.appendChild(el("span", "", x[1])); st.appendChild(s);

@@ -78,7 +78,11 @@ class People:
         self.cache = {}
         files = []
         config_files(periods.MAIN_CFG, set(), files)
+        self.offset = 0                                 # <set TimeOffset="-5">: pisg shows the hours of the logs moved by this much
         for path, text in files:
+            m_off = re.search(r"<set\s+TimeOffset\s*=\s*[\"'](-?\d+)[\"']", text, re.I)
+            if m_off:
+                self.offset = int(m_off.group(1))
             own = os.path.basename(path) != AUTO_CFG
             for m in USER.finditer(text):
                 a = {k.lower(): v for k, _, v in ATTR.findall(m.group(1))}
@@ -86,9 +90,10 @@ class People:
                 if not nick:
                     continue
                 key = nick.lower()
-                info = self.info.setdefault(key, {"nick": nick, "pic": "", "link": "", "own": set()})
+                info = self.info.setdefault(key, {"nick": nick, "pic": "", "link": "", "bio": "", "own": set()})
                 info["pic"] = info["pic"] or a.get("pic", "")
                 info["link"] = info["link"] or a.get("link", "")
+                info["bio"] = info["bio"] or a.get("bio", "")
                 if a.get("ignore", "").upper() == "Y" or a.get("sex", "").lower() == "b":
                     self.skip.add(key)
                 self.exact[key] = key
@@ -156,6 +161,7 @@ def add(stats, tracker, day, hour, nick, text, chan, action):
     s.chars += n
     if n > s.longest:
         s.longest = n
+    hour = (hour + tracker.people.offset) % 24                  # the same shift pisg applies to the hours
     s.hours[hour] += 1
     s.wh[day.weekday() * 24 + hour] += 1
     s.chans[chan] = s.chans.get(chan, 0) + 1
@@ -303,6 +309,7 @@ main{max-width:940px;margin:1.5rem auto 3rem;padding:0 1rem}
 .top img{width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid var(--a);flex:none}
 h1{margin:0;font-size:2rem;line-height:1.15;word-break:break-all}
 .meta{color:var(--muted);margin-top:.15rem}
+.bio{margin-top:.35rem;color:var(--fg);font-style:italic;max-width:60ch;overflow-wrap:anywhere}
 .bd-row{margin-top:.55rem}
 h2{font-size:1.02rem;color:var(--a);margin:2rem 0 .15rem;letter-spacing:.02em}
 .sub{color:var(--muted);font-size:.83rem;margin:0 0 .6rem}
@@ -540,6 +547,7 @@ def render(key, s, ctx):
     pic = pic if pic.startswith(BASE + "/") and ".." not in pic else ""      # nothing loaded from a third party
     link = info.get("link", "")
     link = link if re.match(r"https?://", link) else ""
+    bio = info.get("bio", "")[:160]
 
     longest, current = streaks(s.days, today)
     busiest_day, busiest_n = max(s.days.items(), key=lambda kv: (kv[1], kv[0]))
@@ -602,7 +610,7 @@ def render(key, s, ctx):
         '<meta name="robots" content="noindex"><title>%s - %s</title>%s<style>%s</style></head><body>\n'
         '<header><a href="%s/" data-t="back">%s</a><span class="sp"></span>'
         '<span class="lang"><button data-l="en">EN</button> <button data-l="fr">FR</button></span></header>\n<main>\n'
-        '<div class="top">%s<div><h1>%s</h1>%s%s%s</div></div>\n'
+        '<div class="top">%s<div><h1>%s</h1>%s%s%s%s</div></div>\n'
         '<div class="cards">%s</div>\n'
         '%s<div class="panel scroll"><div>%s%s</div></div>\n'
         '%s<div class="panel">%s%s%s</div>\n'
@@ -617,6 +625,7 @@ def render(key, s, ctx):
         e(nick), e(SITE), THEME_INIT, KIT_CSS + CSS, BASE, TEXT["en"]["back"],
         '<img src="%s" alt="">' % e(pic) if pic else "", e(nick), badge_html,
         '<div class="meta"><span data-t="aka">%s</span>: %s</div>' % (TEXT["en"]["aka"], e(", ".join(own))) if own else "",
+        '<div class="bio">%s</div>' % e(bio) if bio else "",
         '<div class="meta"><a href="%s" rel="nofollow noopener">%s</a></div>' % (e(link), e(link)) if link else "",
         cards,
         h("cal"), calendar(s.days, today), legend(),
@@ -649,7 +658,31 @@ def profile_card(key, s, ctx):
         "lines": s.lines, "days": len(s.days), "first": s.first.isoformat(), "last": s.last.isoformat(),
         "pk": max(range(24), key=lambda h: s.hours[h]),
         "b": ctx["badges"][key][:6],
+        "bio": info.get("bio", "")[:160],
         "ch": [[c, n, ctx["ranks"][c][key][0], ctx["ranks"][c][key][1]] for c, n in top],
+    }
+
+
+def overview(stats, keep_keys, names, disp, badges, today):
+    """The whole network in a few numbers, for the front page. People who opted out or are bots are not in `stats`."""
+    hours, weekdays, daily = [0] * 24, [0] * 7, {}
+    lines = words = links = questions = 0
+    for s in stats.values():
+        lines += s.lines; words += s.words; links += s.links; questions += s.questions
+        for h in range(24):
+            hours[h] += s.hours[h]
+        for d in range(7):
+            weekdays[d] += sum(s.wh[d * 24:(d + 1) * 24])
+        for day, n in s.days.items():
+            if 0 <= (today - day).days < 30:
+                daily[day] = daily.get(day, 0) + n
+    top = sorted(keep_keys, key=lambda k: -stats[k].lines)[:10]
+    return {
+        "updated": dt.datetime.now().isoformat(timespec="seconds"),
+        "people": len(stats), "pages": len(keep_keys), "lines": lines, "words": words, "links": links, "questions": questions,
+        "hours": hours, "weekdays": weekdays,
+        "daily": [daily.get(today - dt.timedelta(days=29 - i), 0) for i in range(30)],
+        "top": [{"n": disp[k], "p": names[k], "lines": stats[k].lines, "ch": len(stats[k].chans), "b": badges[k][:3]} for k in top],
     }
 
 
@@ -675,6 +708,8 @@ def main():
     for f in os.listdir(OUT_DIR):                       # people who opted out or fell under the threshold
         if f.endswith((".html", ".json")) and f not in keep:
             os.remove(os.path.join(OUT_DIR, f))
+    write_atomic(os.path.join(os.path.dirname(OUT_DIR), "overview.json"),
+                 json.dumps(overview(stats, keep_keys, names, disp, badges, today), separators=(",", ":")))
     print("user pages: %d" % len([f for f in keep if f.endswith(".html")]))
 
 

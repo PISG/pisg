@@ -8,7 +8,9 @@
 # Commands (in the channel with !, or in a private message without it):
 #   pisghelp [command]     what the commands do
 #   pisginfo <name> [male|female] [picture-url] [link]      set your profile
+#   pisgbio <text>         a short line about you (160 characters), shown on your stats page
 #   pisgmerge <name>       count the nick you are using now as <name>
+#   pisgname <nick>        pick which of your merged nicks the stats show
 #   pisgunmerge <nick>     stop counting <nick> as yours
 #   pisgshow [name]        show a profile
 #   pisgdel                delete your own profile
@@ -111,7 +113,7 @@ namespace eval pisg {
             if {$name eq ""} { continue }
             # aliases are split with regexp, never with list commands: nicks may contain { } [ ] \ which are special in Tcl lists
             lappend entries [dict create name $name aliases [regexp -all -inline {\S+} [attr $line alias]] sex [attr $line sex] \
-                pic [attr $line pic] link [attr $line link] owner [attr $line owner]]
+                pic [attr $line pic] link [attr $line link] bio [attr $line bio] owner [attr $line owner]]
         }
         return [list $manual $entries]
     }
@@ -123,8 +125,8 @@ namespace eval pisg {
         foreach e [lsort -command {apply {{a b} {string compare -nocase [dict get $a name] [dict get $b name]}}} $entries] {
             set l "<user nick=\"[dict get $e name]\""
             if {[llength [dict get $e aliases]]} { append l " alias=\"[join [dict get $e aliases] { }]\"" }
-            foreach {k a} {pic pic sex sex link link} {
-                if {[dict get $e $k] ne ""} { append l " $a=\"[dict get $e $k]\"" }
+            foreach {k a} {pic pic sex sex link link bio bio} {
+                if {[dict exists $e $k] && [dict get $e $k] ne ""} { append l " $a=\"[dict get $e $k]\"" }
             }
             append l " owner=\"[dict get $e owner]\">"
             append out "$l\n"
@@ -169,6 +171,7 @@ namespace eval pisg {
         set s "[dict get $e name]: [sex_word [dict get $e sex]]"
         if {[dict get $e pic]  ne ""} { append s ", picture [dict get $e pic]" }
         if {[dict get $e link] ne ""} { append s ", link [dict get $e link]" }
+        if {[dict exists $e bio] && [dict get $e bio] ne ""} { append s ", bio: [dict get $e bio]" }
         if {[llength [dict get $e aliases]]} { append s ", also counted as: [join [dict get $e aliases] {, }]" }
         return $s
     }
@@ -231,7 +234,7 @@ namespace eval pisg {
             if {[dict exists $res [string tolower $name]]} {
                 return [list "$name is already taken by another profile."]
             }
-            set e [dict create name $name aliases "" sex "" pic "" link "" owner $acct]
+            set e [dict create name $name aliases "" sex "" pic "" link "" bio "" owner $acct]
             set entries [linsert $entries end $e]; set i [expr {[llength $entries] - 1}]
         }
         if {$sex  ne ""} { dict set e sex  $sex }
@@ -239,6 +242,34 @@ namespace eval pisg {
         if {$link ne ""} { dict set e link $link }
         set entries [lreplace $entries $i $i $e]
         save $manual $entries
+        return [list "Saved. [describe $e]. It shows on the next stats update."]
+    }
+
+    # a short line about yourself: plain text only, nothing that could close a quote or open a tag in the config
+    proc clean_bio {s} {
+        regsub -all {[\x00-\x1f\x7f]} $s " " s
+        regsub -all {["'<>\\=`]} $s "" s
+        regsub -all {\s+} $s " " s
+        return [string trim $s]
+    }
+    proc cmd_bio {nick acct isadmin arg} {
+        if {$acct eq ""} { return [list [login_help]] }
+        lassign [load] manual entries
+        set i [find_owner $entries $acct]
+        if {$i < 0} { return [list "You don't have a profile yet. Create it first: pisginfo $nick male|female"] }
+        set e [lindex $entries $i]
+        set text [string trim $arg]
+        if {$text eq ""} { return [list "Usage: pisgbio <a short line about you>   (up to 160 characters; pisgbio off removes it)"] }
+        if {[string tolower $text] in {off none clear -}} {
+            dict set e bio ""
+            save $manual [lreplace $entries $i $i $e]
+            return [list "Done: your bio is removed."]
+        }
+        set bio [clean_bio $text]
+        if {$bio eq ""} { return [list "Nothing is left of that bio once quotes, brackets and control characters are removed. Use plain words."] }
+        if {[string length $bio] > 160} { return [list "That bio is [string length $bio] characters; the maximum is 160."] }
+        dict set e bio $bio
+        save $manual [lreplace $entries $i $i $e]
         return [list "Saved. [describe $e]. It shows on the next stats update."]
     }
 
@@ -262,6 +293,31 @@ namespace eval pisg {
         set entries [lreplace $entries $i $i $e]
         save $manual $entries
         return [list "Done: $nick now counts as $name. It shows on the next stats update."]
+    }
+
+    # The name the statistics show for you is the nick of your profile. People who use several nicks can pick
+    # which one that is, among the nicks they merged: the old name becomes one of the aliases.
+    proc cmd_name {nick acct isadmin arg} {
+        set want [lindex [regexp -all -inline {\S+} $arg] 0]
+        if {$want eq ""} { return [list "Usage: pisgname <nick>: the name the stats show for you, one of the nicks you merged. (ask: pisghelp pisgname)"] }
+        if {$acct eq ""} { return [list [login_help]] }
+        lassign [load] manual entries
+        set i [find_owner $entries $acct]
+        if {$i < 0} { return [list "You don't have a profile yet. Create it first: pisginfo $nick male|female"] }
+        set e [lindex $entries $i]
+        set cur [dict get $e name]
+        if {[string equal -nocase $want $cur]} { return [list "The stats already show you as $cur."] }
+        set k [lsearch -nocase [dict get $e aliases] $want]
+        if {$k < 0} {
+            return [list "$want is not one of your nicks. From that nick, send: pisgmerge $cur. Then choose it with pisgname $want."]
+        }
+        set chosen [lindex [dict get $e aliases] $k]
+        set aliases [lreplace [dict get $e aliases] $k $k]
+        lappend aliases $cur
+        dict set e name $chosen
+        dict set e aliases $aliases
+        save $manual [lreplace $entries $i $i $e]
+        return [list "Done: the stats now show you as $chosen ($cur still counts as you). It shows on the next stats update."]
     }
 
     proc cmd_unmerge {nick acct isadmin arg} {
@@ -329,6 +385,8 @@ namespace eval pisg {
             pisghelp {"pisghelp [command]: what the commands do. Try: pisghelp pisginfo"}
             pisginfo {"pisginfo <name> [male|female] [picture-url] [link]: set your profile on the stats page. <name> is the nick you are using now. Any of the parts can be given later, alone. Picture: https address ending in .png .jpg .gif or .webp. Link: an https address or an e-mail address."
                       "Example: pisginfo Alice male https://example.org/me.png https://example.org"}
+            pisgbio {"pisgbio <text>: a short line about you, up to 160 characters, shown on your stats page. pisgbio off removes it. Needs a profile first (pisginfo)."}
+            pisgname {"pisgname <nick>: picks the name the stats show for you, among the nicks you merged. Nicks you merged with pisgmerge count as you; this decides which one is displayed. The old name stays counted as yours."}
             pisgmerge {"pisgmerge <name>: counts the nick you are using now as <name>, so Alice_ and Alice- are the same person as Alice. Do it once from each nick, after creating <name> with pisginfo."}
             pisgunmerge {"pisgunmerge <nick>: stops counting <nick> as yours."}
             pisgshow {"pisgshow [name]: shows a profile. Without a name, shows yours."}
@@ -343,7 +401,7 @@ namespace eval pisg {
         set c [string tolower [string trimleft [lindex [regexp -all -inline {\S+} $arg] 0] $trigger]]
         if {$c ne "" && ![string match "pisg*" $c]} { set c "pisg$c" }
         if {$c eq ""} {
-            return [list "Commands: pisginfo, pisgmerge, pisgunmerge, pisgshow, pisgdel, pisgdeluser, pisgstats. Use them in the channel with $trigger in front, or in a private message without it. For details: ${trigger}pisghelp <command>, e.g. ${trigger}pisghelp pisgshow." \
+            return [list "Commands: pisginfo, pisgbio, pisgmerge, pisgname, pisgunmerge, pisgshow, pisgdel, pisgdeluser, pisgstats. Use them in the channel with $trigger in front, or in a private message without it. For details: ${trigger}pisghelp <command>, e.g. ${trigger}pisghelp pisgshow." \
                 "To change a profile you must be logged in to X with +x, so I can tell who you are."]
         }
         if {![dict exists $h $c]} { return [list "I don't know a command called '[clean $c]'. Try ${trigger}pisghelp."] }
@@ -367,7 +425,7 @@ namespace eval pisg {
         variable currentnick
         set currentnick $nick
         set acct [account $nick $uhost]
-        set edits {info merge unmerge del deluser}
+        set edits {info bio merge name unmerge del deluser}
         if {[lsearch $edits $cmd] >= 0 && $acct ne "" && ![allowed $acct]} {
             say $nick [list "Slow down a little, then try again."]; return
         }
@@ -380,7 +438,7 @@ namespace eval pisg {
         }
         say $nick $lines
     }
-    foreach c {help info merge unmerge show del deluser} {
+    foreach c {help info bio merge name unmerge show del deluser} {
         proc pub_$c {nick uhost hand chan arg} "dispatch $c \$nick \$uhost \$hand \$arg"
         proc msg_$c {nick uhost hand arg}      "dispatch $c \$nick \$uhost \$hand \$arg"
         bind pub - "${trigger}pisg$c"  ::pisg::pub_$c
