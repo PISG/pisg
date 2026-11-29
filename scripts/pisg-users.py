@@ -288,62 +288,61 @@ def streaks(days, today):
 # ---- page ---------------------------------------------------------------------------------------
 
 CSS = """
-:root{--bg:#0b0d12;--card:#141824;--line:#232a3d;--fg:#e6e9f2;--dim:#8d96ad;--a:#ff8a1f;--b:#37e08a;--c:#4aa8ff;--p:#b48cff}
+:root{--a:#ff8a1f;--b:#37e08a;--c:#4aa8ff;--p:#b48cff;--c0:#1a2032;--c1:#1c5a43;--c2:#238a5f;--c3:#2fbd7e;--c4:#52f2a4}
+html[data-theme="light"]{--a:#d9640a;--b:#139a5b;--c:#1f6fd1;--p:#7a4fd0;--c0:#e6e9f0;--c1:#c3e9d6;--c2:#7fd5a8;--c3:#34b57a;--c4:#127a4c}
+html[data-theme="dark"]{--a:#ff8a1f;--b:#37e08a;--c:#4aa8ff;--p:#b48cff;--c0:#1a2032;--c1:#1c5a43;--c2:#238a5f;--c3:#2fbd7e;--c4:#52f2a4}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--c)}
-header{position:sticky;top:0;z-index:5;display:flex;gap:1rem;align-items:center;padding:.6rem 1rem;background:rgba(20,24,36,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:5;display:flex;gap:1rem;align-items:center;padding:.6rem 1rem;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
 header .sp{flex:1}header a{text-decoration:none;font-weight:700;color:var(--a)}
-.lang button{background:none;border:1px solid var(--line);color:var(--dim);padding:.15rem .55rem;border-radius:6px;cursor:pointer;font:inherit}
+.lang button{background:none;border:1px solid var(--line);color:var(--muted);padding:.15rem .55rem;border-radius:6px;cursor:pointer;font:inherit}
 .lang button.on{color:var(--fg);border-color:var(--a)}
 main{max-width:940px;margin:1.5rem auto 3rem;padding:0 1rem}
 .top{display:flex;gap:1.1rem;align-items:center;margin-bottom:1.2rem}
 .top img{width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid var(--a);flex:none}
 h1{margin:0;font-size:2rem;line-height:1.15;word-break:break-all}
-.meta{color:var(--dim);margin-top:.15rem}
-.badges{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
-.badge{font-size:.78rem;padding:.12rem .6rem;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
-.badge i{font-style:normal}
-.badge:nth-child(4n+1){border-color:var(--a)}.badge:nth-child(4n+2){border-color:var(--b)}.badge:nth-child(4n+3){border-color:var(--c)}.badge:nth-child(4n){border-color:var(--p)}
+.meta{color:var(--muted);margin-top:.15rem}
+.bd-row{margin-top:.55rem}
 h2{font-size:1.02rem;color:var(--a);margin:2rem 0 .15rem;letter-spacing:.02em}
-.sub{color:var(--dim);font-size:.83rem;margin:0 0 .6rem}
+.sub{color:var(--muted);font-size:.83rem;margin:0 0 .6rem}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.6rem}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.65rem .8rem;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.65rem .8rem;min-width:0}
 .card b{display:block;font-size:1.35rem;line-height:1.7rem;color:var(--b);white-space:nowrap}
-.card b small{font-size:.75rem;color:var(--dim);font-weight:400}
+.card b small{font-size:.75rem;color:var(--muted);font-weight:400}
 .card.d b{font-size:1.05rem}
-.card span.k{color:var(--dim);font-size:.82rem}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.8rem}
+.card span.k{color:var(--muted);font-size:.82rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.8rem}
 .scroll{overflow-x:auto}.scroll>div{min-width:620px}
 .bars{display:flex;align-items:flex-end;gap:3px;height:110px}
 .bars i{flex:1;background:var(--a);border-radius:2px 2px 0 0;min-height:1px}.bars.m i{background:var(--c)}
 .bars i:hover{filter:brightness(1.25)}
-.ax{display:flex;justify-content:space-between;color:var(--dim);font-size:.74rem;margin-top:.3rem}
+.ax{display:flex;justify-content:space-between;color:var(--muted);font-size:.74rem;margin-top:.3rem}
 .cal{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
 .cal i,.wh i{display:block;aspect-ratio:1;border-radius:2px}
-.calm{display:grid;grid-template-columns:repeat(53,1fr);gap:3px;height:1.1rem;font-size:.7rem;color:var(--dim);margin-bottom:.15rem}
+.calm{display:grid;grid-template-columns:repeat(53,1fr);gap:3px;height:1.1rem;font-size:.7rem;color:var(--muted);margin-bottom:.15rem}
 .calm span{white-space:nowrap}
-.l0{background:#1a2032}.l1{background:#1c5a43}.l2{background:#238a5f}.l3{background:#2fbd7e}.l4{background:#52f2a4}
+.l0{background:var(--c0)}.l1{background:var(--c1)}.l2{background:var(--c2)}.l3{background:var(--c3)}.l4{background:var(--c4)}
 .x{visibility:hidden}
-.legend{display:flex;align-items:center;gap:.25rem;justify-content:flex-end;color:var(--dim);font-size:.72rem;margin-top:.4rem}
+.legend{display:flex;align-items:center;gap:.25rem;justify-content:flex-end;color:var(--muted);font-size:.72rem;margin-top:.4rem}
 .legend i{width:12px;height:12px;border-radius:2px;display:block}
 .wh{display:grid;grid-template-columns:2.4rem repeat(24,1fr);gap:3px;align-items:center}
-.wh em{font-style:normal;color:var(--dim);font-size:.72rem}
-.whx{display:grid;grid-template-columns:2.4rem repeat(24,1fr);gap:3px;color:var(--dim);font-size:.68rem;margin-top:.3rem;text-align:center}
+.wh em{font-style:normal;color:var(--muted);font-size:.72rem}
+.whx{display:grid;grid-template-columns:2.4rem repeat(24,1fr);gap:3px;color:var(--muted);font-size:.68rem;margin-top:.3rem;text-align:center}
 .wd{display:grid;grid-template-columns:repeat(7,1fr);gap:.5rem;align-items:end;height:130px}
-.wd div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;color:var(--dim);font-size:.75rem}
+.wd div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;color:var(--muted);font-size:.75rem}
 .wd i{display:block;background:var(--p);border-radius:3px 3px 0 0;min-height:1px;margin-bottom:.25rem}
 .split{display:flex;height:16px;border-radius:99px;overflow:hidden;margin:.2rem 0 .5rem}
 .split i{display:block}.s0{background:#7c6cf0}.s1{background:#e5a50a}.s2{background:#2fbd7e}.s3{background:#e8602c}
-.key{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;font-size:.82rem;color:var(--dim)}
+.key{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;font-size:.82rem;color:var(--muted)}
 .key b{color:var(--fg);font-weight:600}.key u{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:.35rem;text-decoration:none}
 table{width:100%;border-collapse:collapse}
-th{font-weight:600;color:var(--dim);font-size:.76rem;text-align:left;text-transform:uppercase;letter-spacing:.04em;padding:.35rem .7rem}
+th{font-weight:600;color:var(--muted);font-size:.76rem;text-align:left;text-transform:uppercase;letter-spacing:.04em;padding:.35rem .7rem}
 td{padding:.45rem .7rem;border-top:1px solid var(--line)}
 td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
-.bar{display:block;height:8px;border-radius:99px;background:#1a2032;min-width:90px}.bar i{display:block;height:100%;border-radius:99px;background:var(--a)}
+.bar{display:block;height:8px;border-radius:99px;background:var(--hover);min-width:90px}.bar i{display:block;height:100%;border-radius:99px;background:var(--a)}
 .bar.p i{background:var(--p)}
-footer{color:var(--dim);font-size:.8rem;margin:2.2rem 0 0;border-top:1px solid var(--line);padding-top:.8rem}
+footer{color:var(--muted);font-size:.8rem;margin:2.2rem 0 0;border-top:1px solid var(--line);padding-top:.8rem}
 @media (max-width:560px){h1{font-size:1.5rem}.top img{width:64px;height:64px}.card b{font-size:1.15rem}}
 """
 
@@ -365,10 +364,6 @@ TEXT = {
         "less": "Less", "more": "More",
         "night": "Night 0–5h", "morning": "Morning 6–11h", "afternoon": "Afternoon 12–17h", "evening": "Evening 18–23h",
         "d0": "Mon", "d1": "Tue", "d2": "Wed", "d3": "Thu", "d4": "Fri", "d5": "Sat", "d6": "Sun",
-        "b_night": "Night owl", "b_morning": "Early bird", "b_afternoon": "Afternoon person", "b_evening": "Evening regular",
-        "b_curious": "Curious", "b_sharer": "Link sharer", "b_loud": "Loud", "b_veteran": "Veteran",
-        "b_newcomer": "Newcomer", "b_wordy": "Wordy",
-        "b_crown": "Top of a channel", "b_fire": "On fire: 7+ days in a row",
     },
     "fr": {
         "back": "Tous les canaux", "aka": "Aussi connu sous", "priv": "Confidentialité et données personnelles", "updated": "Mis à jour",
@@ -387,10 +382,6 @@ TEXT = {
         "less": "Moins", "more": "Plus",
         "night": "Nuit 0–5 h", "morning": "Matin 6–11 h", "afternoon": "Après-midi 12–17 h", "evening": "Soir 18–23 h",
         "d0": "Lun", "d1": "Mar", "d2": "Mer", "d3": "Jeu", "d4": "Ven", "d5": "Sam", "d6": "Dim",
-        "b_night": "Oiseau de nuit", "b_morning": "Lève-tôt", "b_afternoon": "Gens d'après-midi", "b_evening": "Habitué du soir",
-        "b_curious": "Curieux", "b_sharer": "Partageur de liens", "b_loud": "Bruyant", "b_veteran": "Vétéran",
-        "b_newcomer": "Nouveau", "b_wordy": "Bavard",
-        "b_crown": "En tête d'un canal", "b_fire": "En feu : 7 jours de suite ou plus",
     },
 }
 
@@ -411,6 +402,20 @@ document.querySelectorAll(".lang button").forEach(function(b){b.onclick=function
 var s=null;try{s=localStorage.getItem("pisg-lang")}catch(e){}
 go(s||((navigator.language||"").slice(0,2)=="fr"?"fr":"en"));
 """
+
+
+def layout_file(name):
+    try:
+        with open(os.path.join(PISG_DIR, "layout", name), encoding="utf-8") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+KIT_CSS = layout_file("sitekit.css")                 # light / dark, skip link, notice, badges, profile card
+KIT_JS = layout_file("sitekit.js")
+THEME_INIT = ("<script>(function(){var t=null;try{t=localStorage.getItem('pisg-theme')}catch(e){}"
+              "document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark')})()</script>")
 
 
 def level(v, top):
@@ -499,13 +504,6 @@ def windows(hours):
     return '<div class="split">%s</div><div class="key">%s</div>' % (bar, key), parts, total
 
 
-ICONS = {   # the same list is in modules/Pisg/HTMLGenerator.pm (%BADGE), which shows them next to nicks
-    "b_crown": "&#x1F451;", "b_fire": "&#x1F525;", "b_veteran": "&#x1F396;", "b_night": "&#x1F989;",
-    "b_morning": "&#x1F426;", "b_afternoon": "&#x2600;", "b_evening": "&#x1F306;", "b_curious": "&#x2753;",
-    "b_sharer": "&#x1F517;", "b_loud": "&#x1F4E2;", "b_wordy": "&#x1F4AC;", "b_newcomer": "&#x1F331;",
-}
-
-
 def badge_ids(key, s, today, ranks):
     """Badges of a person, best first. Pure counts: nothing is read from what people said."""
     out = []
@@ -589,19 +587,19 @@ def render(key, s, ctx):
         for k, n in partners:
             label = e(disp.get(k, k))
             if k in names:
-                label = '<a href="%s/u/%s">%s</a>' % (BASE, names[k], label)
+                label = '<a class="pu" href="%s/u/%s">%s</a>' % (BASE, names[k], label)
             prow.append('<tr><td>%s</td><td><span class="bar p"><i style="width:%d%%"></i></span></td><td class="n">%s</td></tr>' % (
                 label, max(1, n * 100 // top), num(n)))
         partner_html = ('<h2 data-t="partners">Talks most with</h2><p class="sub" data-t="partners_s">%s</p>'
                         '<div class="panel"><table>%s</table></div>') % (TEXT["en"]["partners_s"], "".join(prow))
 
-    badge_html = '<div class="badges">%s</div>' % "".join('<span class="badge"><i>%s</i> <span data-t="%s">%s</span></span>' % (ICONS[b], b, TEXT["en"][b]) for b in bdg)
+    badge_html = '<div class="bd-row" data-badges="%s"></div>' % " ".join(bdg)
     js = JS.replace("__T__", json.dumps(TEXT).replace("</", "<\\/"))
     updated = ctx["now"].strftime("%Y-%m-%d %H:%M")
     h = lambda k: '<h2 data-t="%s">%s</h2><p class="sub" data-t="%s_s">%s</p>' % (k, TEXT["en"][k], k, TEXT["en"][k + "_s"])
     return (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n'
-        '<meta name="robots" content="noindex"><title>%s - %s</title><style>%s</style></head><body>\n'
+        '<meta name="robots" content="noindex"><title>%s - %s</title>%s<style>%s</style></head><body>\n'
         '<header><a href="%s/" data-t="back">%s</a><span class="sp"></span>'
         '<span class="lang"><button data-l="en">EN</button> <button data-l="fr">FR</button></span></header>\n<main>\n'
         '<div class="top">%s<div><h1>%s</h1>%s%s%s</div></div>\n'
@@ -614,9 +612,9 @@ def render(key, s, ctx):
         '<h2 data-t="chans">%s</h2><div class="panel">%s</div>\n'
         '%s\n'
         '<footer><span data-t="note">%s</span> <a href="%s/privacy" data-t="priv">%s</a> · <span data-t="updated">%s</span> %s</footer>\n'
-        '</main>\n<script>%s</script></body></html>\n'
+        '</main>\n<script>window.PISG_KIT={root:"../"};%s</script><script>%s</script></body></html>\n'
     ) % (
-        e(nick), e(SITE), CSS, BASE, TEXT["en"]["back"],
+        e(nick), e(SITE), THEME_INIT, KIT_CSS + CSS, BASE, TEXT["en"]["back"],
         '<img src="%s" alt="">' % e(pic) if pic else "", e(nick), badge_html,
         '<div class="meta"><span data-t="aka">%s</span>: %s</div>' % (TEXT["en"]["aka"], e(", ".join(own))) if own else "",
         '<div class="meta"><a href="%s" rel="nofollow noopener">%s</a></div>' % (e(link), e(link)) if link else "",
@@ -630,8 +628,29 @@ def render(key, s, ctx):
         TEXT["en"]["chans"], chan_html,
         partner_html,
         TEXT["en"]["note"], BASE, TEXT["en"]["priv"], TEXT["en"]["updated"], updated,
-        js,
+        KIT_JS, js,
     )
+
+
+def write_atomic(path, text):
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(path + ".tmp", path)
+
+
+def profile_card(key, s, ctx):
+    """What the profile card needs, as a small json: counts only."""
+    info = ctx["people"].info.get(key, {})
+    pic = info.get("pic", "")
+    top = sorted(s.chans.items(), key=lambda kv: -kv[1])[:3]
+    return {
+        "n": ctx["disp"][key],
+        "pic": pic if pic.startswith(BASE + "/") and ".." not in pic else "",    # nothing loaded from a third party
+        "lines": s.lines, "days": len(s.days), "first": s.first.isoformat(), "last": s.last.isoformat(),
+        "pk": max(range(24), key=lambda h: s.hours[h]),
+        "b": ctx["badges"][key][:6],
+        "ch": [[c, n, ctx["ranks"][c][key][0], ctx["ranks"][c][key][1]] for c, n in top],
+    }
 
 
 def main():
@@ -650,18 +669,13 @@ def main():
     for key in keep_keys:
         name = names[key] + ".html"
         keep.add(name)
-        tmp = os.path.join(OUT_DIR, name + ".tmp")
-        with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(render(key, stats[key], ctx))
-        os.replace(tmp, os.path.join(OUT_DIR, name))
-    tmp = os.path.join(os.path.dirname(OUT_DIR), "badges.json.tmp")             # read by pisg for the badges next to nicks
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump({names[k]: v for k, v in badges.items() if v}, fh, sort_keys=True)
-    os.replace(tmp, os.path.join(os.path.dirname(OUT_DIR), "badges.json"))
+        keep.add(names[key] + ".json")
+        write_atomic(os.path.join(OUT_DIR, names[key] + ".json"), json.dumps(profile_card(key, stats[key], ctx), separators=(",", ":")))
+        write_atomic(os.path.join(OUT_DIR, name), render(key, stats[key], ctx))
     for f in os.listdir(OUT_DIR):                       # people who opted out or fell under the threshold
-        if f.endswith(".html") and f not in keep:
+        if f.endswith((".html", ".json")) and f not in keep:
             os.remove(os.path.join(OUT_DIR, f))
-    print("user pages: %d" % len(keep))
+    print("user pages: %d" % len([f for f in keep if f.endswith(".html")]))
 
 
 if __name__ == "__main__":

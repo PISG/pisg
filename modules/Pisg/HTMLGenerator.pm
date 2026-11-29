@@ -385,6 +385,15 @@ sub _htmlheader
         $CSS = "<style type=\"text/css\" id=\"pisg-base\">\n$base</style>\n" . $CSS if length $base;
     }
 
+    # Colours for the light / dark switch: dark unless the visitor chose light (set before the page is drawn)
+    if ($self->{cfg}->{sitenav} and $self->{cfg}->{colorscheme} ne "none") {
+        my $kitcss = $self->_ins_slurp('sitekit.css');
+        $CSS .= "\n<style type=\"text/css\" id=\"sitekit-css\">\n$kitcss</style>"
+              . "\n<script>(function(){var t=null;try{t=localStorage.getItem('pisg-theme')}catch(e){}"
+              . "document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark')})()</script>"
+            if length $kitcss;
+    }
+
     my $title = $self->_template_text('pagetitle1', %hash);
     my $sitenav = $self->_sitenav;
     $title .= " - " . $sitenav->{label} if $sitenav->{label};
@@ -480,6 +489,9 @@ sub _sitenav
         . '<div class="sn-archive" id="sn-archive" hidden></div></nav>'
         . '<style type="text/css" id="sitenav-css">' . $self->_ins_slurp('sitenav.css') . '</style>'
         . '<script>' . $self->_ins_slurp('sitenav.js') . '</script>';
+    # The usual kit of a public site (layout/sitekit.*): light/dark switch, skip link, notice, profile cards
+    my $kit = $self->_ins_slurp('sitekit.js');
+    $html .= '<script>window.PISG_KIT={root:"' . $root . '"};' . $kit . '</script>' if length $kit;
     return { html => $html, label => $label };
 }
 
@@ -552,9 +564,14 @@ sub _htmlfooter
     my $privacy_url = $self->{cfg}->{privacyurl};
     if (defined $privacy_url and $privacy_url =~ m{^[\w.\-/]+$}) {
         my $fr = uc($self->{cfg}->{lang} || 'EN') eq 'FR';
-        my $href = ($fr ? '../' : '') . $privacy_url . ($fr ? '#fr' : '#en');
-        my $text = $fr ? 'Confidentialité et données personnelles' : 'Privacy and personal data';
-        $privacy_div = qq(\t<div id="privacy_link"><a href="$href">$text</a></div>\n);
+        my $up = $fr ? '../' : '';
+        (my $dir = $self->{cfg}->{outputfile}) =~ s{/[^/]*$}{};
+        (my $where = $privacy_url) =~ s{[^/]*$}{};
+        my @links = ([ $privacy_url, $fr ? 'Confidentialit&eacute; et donn&eacute;es personnelles' : 'Privacy and personal data', $fr ? '#fr' : '#en' ]);
+        # With pages named terms.html and cookies.html next to it, their links come too.
+        push @links, [ $where . 'terms',   $fr ? 'Conditions d&#39;utilisation' : 'Terms of use', '' ] if -e "$dir/${where}terms.html";
+        push @links, [ $where . 'cookies', $fr ? 'T&eacute;moins et stockage local' : 'Cookies and local storage', '' ] if -e "$dir/${where}cookies.html";
+        $privacy_div = qq(\t<div id="privacy_link">) . join(' &middot; ', map { qq(<a href="$up$_->[0]$_->[2]">$_->[1]</a>) } @links) . qq(</div>\n);
     }
 
     _html( <<HTML );
@@ -760,25 +777,11 @@ sub _activetimes
     }
 }
 
-# ---- links and badges next to nicks ---------------------------------------------------------------------
-# scripts/pisg-users.py writes one page per person, u/<name>.html, and badges.json (<name> => badge ids) in the
-# folder of the statistics. <name> is the nick in lowercase with every byte outside a-z 0-9 _ - written as ~hex,
+# ---- links to the personal pages -----------------------------------------------------------------------
+# scripts/pisg-users.py writes one page per person, u/<name>.html (and u/<name>.json for the profile card shown
+# on mouse-over, layout/sitekit.js) in the folder of the statistics. <name> is the nick in lowercase with every byte outside a-z 0-9 _ - written as ~hex,
 # so a nick with [ ] \ ` | ^ { } or accents is a plain, safe URL. Both are read once per run, not per nick.
-my (%USERPAGES, %BADGES);
-my %BADGE = (    # id => [ icon (HTML entity, so it survives any charset), English title, French title ]
-    b_crown     => [ '&#x1F451;', 'Top of a channel',     'En t&ecirc;te d\'un canal' ],
-    b_fire      => [ '&#x1F525;', 'On fire: 7+ days in a row', 'En feu : 7 jours de suite ou plus' ],
-    b_veteran   => [ '&#x1F396;', 'Veteran',              'V&eacute;t&eacute;ran' ],
-    b_night     => [ '&#x1F989;', 'Night owl',            'Oiseau de nuit' ],
-    b_morning   => [ '&#x1F426;', 'Early bird',           'L&egrave;ve-t&ocirc;t' ],
-    b_afternoon => [ '&#x2600;',  'Afternoon person',     'Gens d\'apr&egrave;s-midi' ],
-    b_evening   => [ '&#x1F306;', 'Evening regular',      'Habitu&eacute; du soir' ],
-    b_curious   => [ '&#x2753;',  'Curious',              'Curieux' ],
-    b_sharer    => [ '&#x1F517;', 'Link sharer',          'Partageur de liens' ],
-    b_loud      => [ '&#x1F4E2;', 'Loud',                 'Bruyant' ],
-    b_wordy     => [ '&#x1F4AC;', 'Wordy',                'Bavard' ],
-    b_newcomer  => [ '&#x1F331;', 'Newcomer',             'Nouveau' ],
-);
+my %USERPAGES;
 
 sub _nick_file
 {
@@ -820,42 +823,7 @@ sub _nicklink
 {
     my ($self, $nick, $html) = @_;
     my $href = $self->_userpage_href($nick);
-    return $href ? "<a href=\"$href\">$html</a>" : $html;
-}
-
-# The badges of a nick as [ icon, title ] pairs, best first, at most $max of them.
-sub _nick_badges
-{
-    my ($self, $nick, $max) = @_;
-    my $dir = $self->_stats_dir;
-    $BADGES{$dir} ||= do {
-        my $data = {};
-        if (open(my $fh, '<', "$dir/badges.json")) {
-            local $/;
-            my $text = <$fh>;
-            close $fh;
-            $data = eval { JSON::PP->new->decode($text) } || {};
-        }
-        $data;
-    };
-    my $ids = $BADGES{$dir}{ $self->_nick_file($nick) } or return ();
-    my $fr = uc($self->{cfg}->{lang}) eq 'FR' ? 2 : 1;
-    my @out = map { [ $BADGE{$_}[0], $BADGE{$_}[$fr] ] } grep { $BADGE{$_} } @$ids;
-    splice(@out, $max) if $max and @out > $max;
-    return @out;
-}
-
-sub _nickbadges
-{
-    my ($self, $nick) = @_;
-    return join('', map { ' <span class="nb" title="' . $_->[1] . '">' . $_->[0] . '</span>' } $self->_nick_badges($nick, 3));
-}
-
-# A nick as a link to its page, followed by its badges.
-sub _nickfull
-{
-    my ($self, $nick, $html) = @_;
-    return $self->_nicklink($nick, $html) . $self->_nickbadges($nick);
+    return $href ? "<a class=\"pu\" href=\"$href\">$html</a>" : $html;
 }
 
 sub _activenicks
@@ -931,7 +899,7 @@ sub _activenicks
         if ($self->{users}->{userlinks}{$nick}) {
             $visiblenick = $self->_format_word($self->{users}->{userlinks}{$nick}, $nick);
         } else {
-            $visiblenick = $self->_nickfull($nick, $self->_format_word($nick));
+            $visiblenick = $self->_nicklink($nick, $self->_format_word($nick));
         }
 
         my $style = $self->generate_colors($c);
@@ -1039,7 +1007,7 @@ sub _activenicks
                 if ($self->{users}->{userlinks}{$nick}) {
                     $visiblenick = $self->_format_word($self->{users}->{userlinks}{$nick}, $nick);
                 } else {
-                    $visiblenick = $self->_nickfull($nick, $self->_format_word($nick));
+                    $visiblenick = $self->_nicklink($nick, $self->_format_word($nick));
                 }
                 if ($self->{cfg}->{sortbywords}) {
                     $items = $self->{stats}->{words}{$active[$i]};
@@ -2014,7 +1982,7 @@ sub _template_text
 
     $hash{channel} = $self->{cfg}->{channel};
     # the nick is sanitized here, everything else outside of _template_text
-    # ... and linked to the personal page of the nick when there is one (no badges inside a sentence)
+    # ... and linked to the personal page of the nick when there is one
     if ($hash{nick}) {
         my $raw = $hash{nick};
         $hash{nick} = $self->_nicklink($raw, $self->_format_word($raw));

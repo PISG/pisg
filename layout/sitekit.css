@@ -1,0 +1,94 @@
+/* sitekit.css - the usual kit of a public site, shared by every page of a pisg site:
+   light / dark colours (dark by default), keyboard focus, skip link, a one-time storage notice,
+   badges, and the profile card that opens when you rest the mouse on a nick.
+   Inlined by Pisg::HTMLGenerator (option SiteNav), by scripts/pisg-users.py, and loaded as a file by static pages. */
+
+/* ---- colours: the palette of the "modern" theme, chosen by html[data-theme], dark unless the visitor says otherwise ---- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1318; --surface: #171c23; --fg: #e8ebef; --muted: #98a2ae; --line: #252c35; --line2: #38414c; --hover: #1b2129;
+  --mark: #3987e5; --t0: #9085e9; --t1: #c98500; --t2: #199e70; --t3: #d95926; --male: #7aa7ea; --female: #e58ab5;
+  --shadow: 0 18px 32px -14px rgba(0,0,0,.6);
+}
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #171b21; --muted: #59626d; --line: #e0e3e8; --line2: #c6ccd4; --hover: #eceff3;
+  --mark: #2a78d6; --t0: #4a3aa7; --t1: #eda100; --t2: #1baf7a; --t3: #eb6834; --male: #2a5fb0; --female: #b03a72;
+  --shadow: 0 18px 32px -14px rgba(20,24,30,.28);
+}
+
+/* ---- keyboard and screen readers ---- */
+.kit-sr { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.kit-skip { position: absolute; left: 12px; top: -80px; z-index: 2000; padding: 10px 16px; border-radius: 8px; background: var(--fg); color: var(--bg);
+  font: 700 14px/1.2 system-ui, sans-serif; text-decoration: none; }
+.kit-skip:focus { top: 12px; }
+a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--mark); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+
+/* ---- the light / dark slider (sun on the left, moon on the right) ---- */
+.kit-theme { position: relative; flex: none; width: 54px; height: 28px; margin-left: 8px; padding: 0; vertical-align: middle; cursor: pointer;
+  border: 1px solid var(--line2); border-radius: 999px; background: var(--surface); color: var(--muted); }
+.kit-theme svg { position: absolute; top: 6px; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.kit-theme .s { left: 7px; }
+.kit-theme .m { right: 7px; }
+.kit-theme::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--fg); opacity: .16; transition: transform .25s ease; }
+.kit-theme[aria-checked="true"]::after { transform: translateX(26px); }
+.kit-theme[aria-checked="false"] .s, .kit-theme[aria-checked="true"] .m { color: var(--fg); }
+.kit-theme.float { position: fixed; top: 10px; right: 12px; z-index: 900; }
+
+/* ---- one-time storage notice ---- */
+.kit-notice { position: fixed; left: 50%; bottom: 16px; z-index: 1500; transform: translateX(-50%); width: min(760px, calc(100% - 24px));
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 13px 16px; border: 1px solid var(--line2); border-radius: 12px;
+  background: var(--surface); color: var(--fg); box-shadow: var(--shadow); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.kit-notice[hidden] { display: none; }
+.kit-notice p { flex: 1 1 280px; margin: 0; }
+.kit-notice .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.kit-notice a { color: var(--mark); }
+.kit-btn { padding: 7px 16px; border: 1px solid var(--fg); border-radius: 8px; background: var(--fg); color: var(--bg); font: 700 13px/1.2 system-ui, sans-serif; cursor: pointer; }
+.kit-btn:hover { opacity: .88; }
+
+/* ---- badges: a round gradient disc with its icon, in a pill with its name ---- */
+.bd { --g1: #8d99a8; --g2: #55606d; display: inline-flex; align-items: center; gap: .45em; padding: .22em .8em .22em .24em; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--g1) 45%, transparent); background: color-mix(in srgb, var(--g1) 13%, var(--surface));
+  color: var(--fg); font: 600 .82rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; white-space: nowrap; }
+.bd i { display: grid; place-items: center; width: 1.9em; height: 1.9em; border-radius: 50%; font-style: normal; font-size: .95em; line-height: 1;
+  background: linear-gradient(150deg, var(--g1), var(--g2));
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.5), inset 0 -2px 3px rgba(0,0,0,.22), 0 2px 5px -1px rgba(0,0,0,.45); }
+.bd.sm { padding: 0; border: 0; background: none; }
+.bd.sm i { width: 2.1em; height: 2.1em; font-size: .9em; }
+.bd.b_crown { --g1: #ffd75e; --g2: #e08e0b; } .bd.b_fire { --g1: #ff9d45; --g2: #e0381a; } .bd.b_veteran { --g1: #a9bde0; --g2: #5a6ea6; }
+.bd.b_night { --g1: #a595ff; --g2: #5a3dd0; } .bd.b_morning { --g1: #ffe27a; --g2: #e8a500; } .bd.b_afternoon { --g1: #ffb95c; --g2: #ec7a10; }
+.bd.b_evening { --g1: #ff937a; --g2: #cf3f2b; } .bd.b_curious { --g1: #62e4d4; --g2: #178f84; } .bd.b_sharer { --g1: #66b0ff; --g2: #2060cf; }
+.bd.b_loud { --g1: #ff7878; --g2: #c22626; } .bd.b_wordy { --g1: #84ea8c; --g2: #2a9a40; } .bd.b_newcomer { --g1: #bdf545; --g2: #5aa308; }
+.bd-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---- the profile card (opens after the mouse rests on a nick for half a second) ---- */
+a.pu { text-decoration-style: dotted; text-underline-offset: 3px; }
+.uc { position: fixed; z-index: 1800; width: 304px; overflow: hidden; border: 1px solid var(--line2); border-radius: 14px; background: var(--surface); color: var(--fg);
+  box-shadow: var(--shadow), 0 0 0 1px rgba(0,0,0,.05); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; opacity: 0; transform: translateY(4px) scale(.985);
+  transition: opacity .16s ease, transform .16s ease; pointer-events: none; text-align: left; }
+.uc.on { opacity: 1; transform: none; pointer-events: auto; }
+.uc-banner { height: 62px; }
+.uc-av { position: absolute; top: 28px; left: 16px; width: 66px; height: 66px; display: grid; place-items: center; overflow: hidden; border-radius: 50%;
+  border: 5px solid var(--surface); background: var(--hover); color: #fff; font: 700 28px/1 system-ui, sans-serif; text-transform: uppercase; }
+.uc-av img { width: 100%; height: 100%; object-fit: cover; }
+.uc-body { padding: 40px 16px 14px; }
+.uc-badges { position: absolute; top: 70px; right: 14px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 170px;
+  padding: 3px 6px; border-radius: 999px; background: var(--surface); }
+.uc-name { margin: 0 0 2px; font-size: 19px; font-weight: 750; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.uc-sub { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
+.uc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 12px; padding: 9px 4px; border-radius: 10px; background: var(--bg); text-align: center; }
+.uc-stats b { display: block; font: 700 15px/1.2 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; }
+.uc-stats span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.uc h4 { margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.uc-row { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin: 0 0 7px; font-size: 13px; }
+.uc-row em { color: var(--muted); font-style: normal; font-variant-numeric: tabular-nums; }
+.uc-row i { grid-column: 1 / -1; display: block; height: 4px; margin-top: 3px; border-radius: 99px; background: var(--hover); overflow: hidden; }
+.uc-row i b { display: block; height: 100%; border-radius: 99px; background: var(--mark); }
+.uc-go { display: block; margin-top: 12px; padding: 8px 12px; border-radius: 9px; background: var(--fg); color: var(--bg) !important; text-align: center; font-weight: 700; text-decoration: none !important; }
+.uc-go:hover { opacity: .9; }
+@media (max-width: 400px) { .uc { width: calc(100vw - 16px); } }

@@ -34,8 +34,5 @@ a.sn-last:hover { background: var(--hover, rgba(128,128,128,.18)); }
 .sn-last.active, .sn-last.active:hover { background: var(--mark, #2a78d6); border-color: var(--mark, #2a78d6); color: #fff; font-weight: 600; }
 .sn-last.off { opacity: .35; cursor: default; }
 #privacy_link { margin-top: 6px; }
-/* Badges next to a nick (scripts/pisg-users.py decides who gets which) and links to personal pages */
-.nb { display: inline-block; margin-left: 2px; padding: 0 5px; font-size: .78em; line-height: 1.55; vertical-align: middle;
-  border: 1px solid rgba(128,128,128,.35); border-radius: 999px; background: rgba(128,128,128,.12); cursor: help; }
 .ri-prof, .ri-prof:link, .ri-prof:visited { margin-left: 4px; text-decoration: none; opacity: .65; }
 .ri-prof:hover { opacity: 1; }

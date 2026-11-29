@@ -274,11 +274,8 @@
     var n = nodes[i];
     info.textContent = "";
     var title = html("h4", "ri-title");
-    if (n.page) { var pa = html("a", "ri-page", n.id); pa.href = n.page; title.appendChild(pa); }
+    if (n.page) { var pa = html("a", "ri-page pu", n.id); pa.href = n.page; title.appendChild(pa); }
     else title.appendChild(document.createTextNode(n.id));
-    (n.badges || []).forEach(function (b) {
-      var s = html("span", "nb"); s.innerHTML = b[0]; s.title = b[1]; title.appendChild(document.createTextNode(" ")); title.appendChild(s);
-    });
     info.appendChild(title);
     info.appendChild(html("p", "ri-meta", num(n.lines) + " " + T.rel_lines + " · " + num(n.words) + " " + T.rel_words));
     info.appendChild(html("p", "ri-meta", T.rel_active + " " + (T[BUCKETS[n.t]] || "")));
