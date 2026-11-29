@@ -33,7 +33,7 @@
     },
     fr: {
       skip: "Passer au contenu", newtab: "(s'ouvre dans un nouvel onglet)", theme: "Mode sombre",
-      notice: "<b>Aucun témoin, aucun pistage.</b> Ce site retient seulement ta langue, ton choix clair ou sombre et le fait que tu as vu cet avis, dans ton propre navigateur.",
+      notice: "<b>Aucun témoin, aucun pistage.</b> Ce site retient seulement votre langue, votre choix clair ou sombre et le fait que vous avez vu cet avis, dans votre propre navigateur.",
       ok: "Compris", cookies: "Politique relative aux témoins", privacy: "Confidentialité",
       lines: "Lignes", days: "Jours actifs", last: "Dernière fois", top: "Canaux principaux", go: "Voir le profil complet", of: "sur",
       today: "aujourd'hui", yesterday: "hier", ago: "j", since: "Ici depuis", peak: "Heure de pointe"
