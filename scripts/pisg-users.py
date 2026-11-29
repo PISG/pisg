@@ -184,7 +184,7 @@ main{max-width:900px;margin:1.5rem auto;padding:0 1rem}
 .top{display:flex;gap:1rem;align-items:center;margin-bottom:1rem}.top img{width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid var(--a)}
 h1{margin:0;font-size:1.8rem}h2{font-size:1.05rem;color:var(--a);margin:1.6rem 0 .5rem}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.7rem}.card b{display:block;font-size:1.4rem;color:var(--b)}.card span{color:var(--dim);font-size:.85rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.7rem}.card b{display:block;font-size:1.4rem;color:var(--b)}.card.d b{font-size:1.05rem;white-space:nowrap;line-height:2rem}.card span{color:var(--dim);font-size:.85rem}
 .bars{display:flex;align-items:flex-end;gap:3px;height:110px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.6rem}
 .bars i{flex:1;background:var(--a);border-radius:2px 2px 0 0;min-height:1px}.bars.m i{background:var(--c)}
 .ax{display:flex;justify-content:space-between;color:var(--dim);font-size:.75rem;padding:0 .3rem}
@@ -243,8 +243,8 @@ def render(key, s, people, chans):
 <div class="card"><b>%(words)d</b><span data-t="words">%(t_words)s</span></div>
 <div class="card"><b>%(wpl).1f</b><span data-t="wpl">%(t_wpl)s</span></div>
 <div class="card"><b>%(days)d</b><span data-t="days">%(t_days)s</span></div>
-<div class="card"><b>%(first)s</b><span data-t="first">%(t_first)s</span></div>
-<div class="card"><b>%(last)s</b><span data-t="last">%(t_last)s</span></div>
+<div class="card d"><b>%(first)s</b><span data-t="first">%(t_first)s</span></div>
+<div class="card d"><b>%(last)s</b><span data-t="last">%(t_last)s</span></div>
 </div>
 <h2 data-t="hours">%(t_hours)s</h2>%(hbars)s<div class="ax"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
 <h2 data-t="months">%(t_months)s</h2>%(mbars)s
