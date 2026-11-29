@@ -168,10 +168,11 @@ namespace eval pisg {
     }
     proc sex_word {s} { switch $s { m {return male} f {return female} default {return "not set"} } }
     proc describe {e} {
-        set s "[dict get $e name]: [sex_word [dict get $e sex]]"
-        if {[dict get $e pic]  ne ""} { append s ", picture [dict get $e pic]" }
-        if {[dict get $e link] ne ""} { append s ", link [dict get $e link]" }
-        if {[dict exists $e bio] && [dict get $e bio] ne ""} { append s ", bio: [dict get $e bio]" }
+        # every part is named, so "not set" is clearly about that part and not about the whole profile
+        set s "[dict get $e name] - sex: [expr {[dict get $e sex] eq "" ? "not set (say male or female)" : [sex_word [dict get $e sex]]}]"
+        append s ", avatar: [expr {[dict get $e pic] ne "" ? [dict get $e pic] : "not set"}]"
+        append s ", link: [expr {[dict get $e link] ne "" ? [dict get $e link] : "not set"}]"
+        append s ", bio: [expr {[dict exists $e bio] && [dict get $e bio] ne "" ? [dict get $e bio] : "not set"}]"
         if {[llength [dict get $e aliases]]} { append s ", also counted as: [join [dict get $e aliases] {, }]" }
         return $s
     }
