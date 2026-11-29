@@ -8,6 +8,7 @@ package Pisg::HTMLGenerator;
 use strict;
 use Encode ();
 use Pisg::Insights;
+use JSON::PP ();
 $^W = 1;
 
 # test for Text::Iconv
@@ -759,16 +760,48 @@ sub _activetimes
     }
 }
 
-# Link a nick to its personal page (u/<name>, written by scripts/pisg-users.py) when that page exists.
-# The file name is the nick in lowercase with every byte outside a-z 0-9 _ - written as ~hex, so a nick
-# with [ ] \ ` | ^ { } or accents is a plain, safe URL. The folder is listed once per run, not per nick.
-my %USERPAGES;
-sub _nicklink
+# ---- links and badges next to nicks ---------------------------------------------------------------------
+# scripts/pisg-users.py writes one page per person, u/<name>.html, and badges.json (<name> => badge ids) in the
+# folder of the statistics. <name> is the nick in lowercase with every byte outside a-z 0-9 _ - written as ~hex,
+# so a nick with [ ] \ ` | ^ { } or accents is a plain, safe URL. Both are read once per run, not per nick.
+my (%USERPAGES, %BADGES);
+my %BADGE = (    # id => [ icon (HTML entity, so it survives any charset), English title, French title ]
+    b_crown     => [ '&#x1F451;', 'Top of a channel',     'En t&ecirc;te d\'un canal' ],
+    b_fire      => [ '&#x1F525;', 'On fire: 7+ days in a row', 'En feu : 7 jours de suite ou plus' ],
+    b_veteran   => [ '&#x1F396;', 'Veteran',              'V&eacute;t&eacute;ran' ],
+    b_night     => [ '&#x1F989;', 'Night owl',            'Oiseau de nuit' ],
+    b_morning   => [ '&#x1F426;', 'Early bird',           'L&egrave;ve-t&ocirc;t' ],
+    b_afternoon => [ '&#x2600;',  'Afternoon person',     'Gens d\'apr&egrave;s-midi' ],
+    b_evening   => [ '&#x1F306;', 'Evening regular',      'Habitu&eacute; du soir' ],
+    b_curious   => [ '&#x2753;',  'Curious',              'Curieux' ],
+    b_sharer    => [ '&#x1F517;', 'Link sharer',          'Partageur de liens' ],
+    b_loud      => [ '&#x1F4E2;', 'Loud',                 'Bruyant' ],
+    b_wordy     => [ '&#x1F4AC;', 'Wordy',                'Bavard' ],
+    b_newcomer  => [ '&#x1F331;', 'Newcomer',             'Nouveau' ],
+);
+
+sub _nick_file
 {
-    my ($self, $nick, $html) = @_;
-    my $dir = $self->{cfg}->{outputfile};
-    $dir =~ s{/[^/]*$}{};
-    $dir .= '/u';
+    my ($self, $nick) = @_;
+    my $bytes = $nick;
+    utf8::encode($bytes) if utf8::is_utf8($bytes);
+    (my $name = lc $bytes) =~ s/([^a-z0-9_-])/sprintf('~%02x', ord($1))/ge;
+    return $name;
+}
+
+sub _stats_dir
+{
+    my $self = shift;
+    (my $dir = $self->{cfg}->{outputfile}) =~ s{/[^/]*$}{};
+    return $dir;
+}
+
+# Address of the personal page of a nick, from the page being written, or undef when it has none.
+sub _userpage_href
+{
+    my ($self, $nick) = @_;
+    return undef unless defined $nick and length $nick;
+    my $dir = $self->_stats_dir . '/u';
     $USERPAGES{$dir} ||= do {
         my %have;
         if (opendir(my $dh, $dir)) {
@@ -777,12 +810,52 @@ sub _nicklink
         }
         \%have;
     };
-    my $bytes = $nick;
-    utf8::encode($bytes) if utf8::is_utf8($bytes);
-    (my $name = lc $bytes) =~ s/([^a-z0-9_-])/sprintf('~%02x', ord($1))/ge;
-    return $html unless $USERPAGES{$dir}{"$name.html"};
+    my $name = $self->_nick_file($nick);
+    return undef unless $USERPAGES{$dir}{"$name.html"};
     my $up = (uc($self->{cfg}->{lang}) ne 'EN' and $self->{cfg}->{outputfile} !~ /\%l/) ? '../' : '';
-    return "<a href=\"${up}u/$name\">$html</a>";
+    return "${up}u/$name";
+}
+
+sub _nicklink
+{
+    my ($self, $nick, $html) = @_;
+    my $href = $self->_userpage_href($nick);
+    return $href ? "<a href=\"$href\">$html</a>" : $html;
+}
+
+# The badges of a nick as [ icon, title ] pairs, best first, at most $max of them.
+sub _nick_badges
+{
+    my ($self, $nick, $max) = @_;
+    my $dir = $self->_stats_dir;
+    $BADGES{$dir} ||= do {
+        my $data = {};
+        if (open(my $fh, '<', "$dir/badges.json")) {
+            local $/;
+            my $text = <$fh>;
+            close $fh;
+            $data = eval { JSON::PP->new->decode($text) } || {};
+        }
+        $data;
+    };
+    my $ids = $BADGES{$dir}{ $self->_nick_file($nick) } or return ();
+    my $fr = uc($self->{cfg}->{lang}) eq 'FR' ? 2 : 1;
+    my @out = map { [ $BADGE{$_}[0], $BADGE{$_}[$fr] ] } grep { $BADGE{$_} } @$ids;
+    splice(@out, $max) if $max and @out > $max;
+    return @out;
+}
+
+sub _nickbadges
+{
+    my ($self, $nick) = @_;
+    return join('', map { ' <span class="nb" title="' . $_->[1] . '">' . $_->[0] . '</span>' } $self->_nick_badges($nick, 3));
+}
+
+# A nick as a link to its page, followed by its badges.
+sub _nickfull
+{
+    my ($self, $nick, $html) = @_;
+    return $self->_nicklink($nick, $html) . $self->_nickbadges($nick);
 }
 
 sub _activenicks
@@ -858,7 +931,7 @@ sub _activenicks
         if ($self->{users}->{userlinks}{$nick}) {
             $visiblenick = $self->_format_word($self->{users}->{userlinks}{$nick}, $nick);
         } else {
-            $visiblenick = $self->_nicklink($nick, $self->_format_word($nick));
+            $visiblenick = $self->_nickfull($nick, $self->_format_word($nick));
         }
 
         my $style = $self->generate_colors($c);
@@ -966,7 +1039,7 @@ sub _activenicks
                 if ($self->{users}->{userlinks}{$nick}) {
                     $visiblenick = $self->_format_word($self->{users}->{userlinks}{$nick}, $nick);
                 } else {
-                    $visiblenick = $self->_format_word($nick);
+                    $visiblenick = $self->_nickfull($nick, $self->_format_word($nick));
                 }
                 if ($self->{cfg}->{sortbywords}) {
                     $items = $self->{stats}->{words}{$active[$i]};
@@ -1941,7 +2014,11 @@ sub _template_text
 
     $hash{channel} = $self->{cfg}->{channel};
     # the nick is sanitized here, everything else outside of _template_text
-    $hash{nick} = $self->_format_word($hash{nick}) if $hash{nick};
+    # ... and linked to the personal page of the nick when there is one (no badges inside a sentence)
+    if ($hash{nick}) {
+        my $raw = $hash{nick};
+        $hash{nick} = $self->_nicklink($raw, $self->_format_word($raw));
+    }
 
     foreach my $key (sort keys %hash) {
         $text =~ s/\[:$key\]/$hash{$key}/;
@@ -2557,10 +2634,10 @@ sub _mostnicks
 
             _html("<tr><td class=\"$class\">$a</td>");
             if ($self->{cfg}->{mostnicksverbose}) { 
-                _html("<td class=\"hicell\">$nick ($nickcount $n)</td>");
+                _html("<td class=\"hicell\">" . $self->_nicklink($nick, $nick) . " ($nickcount $n)</td>");
                 _html("<td class=\"hicell\" valign='top'>$nickused</td>");
             } else {
-                _html("<td class=\"hicell\">$nick</td>");
+                _html("<td class=\"hicell\">" . $self->_nicklink($nick, $nick) . "</td>");
                 _html("<td class=\"hicell\" valign='top'>$nickcount $n</td>");
             }
             _html("</tr>");

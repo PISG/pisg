@@ -303,6 +303,7 @@ h1{margin:0;font-size:2rem;line-height:1.15;word-break:break-all}
 .meta{color:var(--dim);margin-top:.15rem}
 .badges{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
 .badge{font-size:.78rem;padding:.12rem .6rem;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.badge i{font-style:normal}
 .badge:nth-child(4n+1){border-color:var(--a)}.badge:nth-child(4n+2){border-color:var(--b)}.badge:nth-child(4n+3){border-color:var(--c)}.badge:nth-child(4n){border-color:var(--p)}
 h2{font-size:1.02rem;color:var(--a);margin:2rem 0 .15rem;letter-spacing:.02em}
 .sub{color:var(--dim);font-size:.83rem;margin:0 0 .6rem}
@@ -367,6 +368,7 @@ TEXT = {
         "b_night": "Night owl", "b_morning": "Early bird", "b_afternoon": "Afternoon person", "b_evening": "Evening regular",
         "b_curious": "Curious", "b_sharer": "Link sharer", "b_loud": "Loud", "b_veteran": "Veteran",
         "b_newcomer": "Newcomer", "b_wordy": "Wordy",
+        "b_crown": "Top of a channel", "b_fire": "On fire: 7+ days in a row",
     },
     "fr": {
         "back": "Tous les canaux", "aka": "Aussi connu sous", "priv": "Confidentialité et données personnelles", "updated": "Mis à jour",
@@ -388,6 +390,7 @@ TEXT = {
         "b_night": "Oiseau de nuit", "b_morning": "Lève-tôt", "b_afternoon": "Gens d'après-midi", "b_evening": "Habitué du soir",
         "b_curious": "Curieux", "b_sharer": "Partageur de liens", "b_loud": "Bruyant", "b_veteran": "Vétéran",
         "b_newcomer": "Nouveau", "b_wordy": "Bavard",
+        "b_crown": "En tête d'un canal", "b_fire": "En feu : 7 jours de suite ou plus",
     },
 }
 
@@ -496,25 +499,37 @@ def windows(hours):
     return '<div class="split">%s</div><div class="key">%s</div>' % (bar, key), parts, total
 
 
-def badges(s, parts, total, today):
+ICONS = {   # the same list is in modules/Pisg/HTMLGenerator.pm (%BADGE), which shows them next to nicks
+    "b_crown": "&#x1F451;", "b_fire": "&#x1F525;", "b_veteran": "&#x1F396;", "b_night": "&#x1F989;",
+    "b_morning": "&#x1F426;", "b_afternoon": "&#x2600;", "b_evening": "&#x1F306;", "b_curious": "&#x2753;",
+    "b_sharer": "&#x1F517;", "b_loud": "&#x1F4E2;", "b_wordy": "&#x1F4AC;", "b_newcomer": "&#x1F331;",
+}
+
+
+def badge_ids(key, s, today, ranks):
+    """Badges of a person, best first. Pure counts: nothing is read from what people said."""
     out = []
-    names = ("night", "morning", "afternoon", "evening")
-    best = max(range(4), key=lambda i: parts[i])
-    if parts[best] / total >= 0.4:
-        out.append("b_" + names[best])
-    if s.lines and s.questions * 100 / s.lines >= 12:
-        out.append("b_curious")
-    if s.lines and s.links / s.lines >= 0.03:
-        out.append("b_sharer")
-    if s.lines and s.shouts / s.lines >= 0.03:
-        out.append("b_loud")
-    if s.lines and s.words / s.lines >= 10:
-        out.append("b_wordy")
+    if any(r[0] == 1 and r[1] >= 10 for r in (ranks[c][key] for c in s.chans)):
+        out.append("b_crown")                           # first of a channel with at least 10 people
+    if streaks(s.days, today)[1] >= 7:
+        out.append("b_fire")
     if len(s.days) >= 100:
         out.append("b_veteran")
+    parts = [sum(s.hours[0:6]), sum(s.hours[6:12]), sum(s.hours[12:18]), sum(s.hours[18:24])]
+    best = max(range(4), key=lambda i: parts[i])
+    if parts[best] / (sum(parts) or 1) >= 0.4:
+        out.append("b_" + ("night", "morning", "afternoon", "evening")[best])
+    if s.questions * 100 / s.lines >= 12:
+        out.append("b_curious")
+    if s.links / s.lines >= 0.03:
+        out.append("b_sharer")
+    if s.shouts / s.lines >= 0.03:
+        out.append("b_loud")
+    if s.words / s.lines >= 10:
+        out.append("b_wordy")
     if (today - s.first).days <= 30:
         out.append("b_newcomer")
-    return out[:5]
+    return out
 
 
 def render(key, s, ctx):
@@ -532,7 +547,7 @@ def render(key, s, ctx):
     busiest_day, busiest_n = max(s.days.items(), key=lambda kv: (kv[1], kv[0]))
     peak = max(range(24), key=lambda h: s.hours[h])
     split_html, parts, total = windows(s.hours)
-    bdg = badges(s, parts, total, today)
+    bdg = ctx["badges"][key][:6]
 
     cards = "".join((
         card("lines", num(s.lines)), card("words", num(s.words)),
@@ -580,7 +595,7 @@ def render(key, s, ctx):
         partner_html = ('<h2 data-t="partners">Talks most with</h2><p class="sub" data-t="partners_s">%s</p>'
                         '<div class="panel"><table>%s</table></div>') % (TEXT["en"]["partners_s"], "".join(prow))
 
-    badge_html = '<div class="badges">%s</div>' % "".join('<span class="badge" data-t="%s">%s</span>' % (b, TEXT["en"][b]) for b in bdg)
+    badge_html = '<div class="badges">%s</div>' % "".join('<span class="badge"><i>%s</i> <span data-t="%s">%s</span></span>' % (ICONS[b], b, TEXT["en"][b]) for b in bdg)
     js = JS.replace("__T__", json.dumps(TEXT).replace("</", "<\\/"))
     updated = ctx["now"].strftime("%Y-%m-%d %H:%M")
     h = lambda k: '<h2 data-t="%s">%s</h2><p class="sub" data-t="%s_s">%s</p>' % (k, TEXT["en"][k], k, TEXT["en"][k + "_s"])
@@ -627,7 +642,8 @@ def main():
     keep_keys = [k for k, s in stats.items() if s.lines >= MIN_LINES]
     disp = {k: people.info.get(k, {}).get("nick") or stats[k].canon or k for k in stats}
     names = {k: safename(disp[k]) for k in keep_keys}
-    ctx = {"people": people, "names": names, "disp": disp, "ranks": ranks, "chans": chans, "today": today,
+    badges = {k: badge_ids(k, stats[k], today, ranks) for k in keep_keys}
+    ctx = {"badges": badges, "people": people, "names": names, "disp": disp, "ranks": ranks, "chans": chans, "today": today,
            "now": dt.datetime.now()}
     os.makedirs(OUT_DIR, exist_ok=True)
     keep = set()
@@ -638,6 +654,10 @@ def main():
         with open(tmp, "w", encoding="utf-8") as fh:
             fh.write(render(key, stats[key], ctx))
         os.replace(tmp, os.path.join(OUT_DIR, name))
+    tmp = os.path.join(os.path.dirname(OUT_DIR), "badges.json.tmp")             # read by pisg for the badges next to nicks
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({names[k]: v for k, v in badges.items() if v}, fh, sort_keys=True)
+    os.replace(tmp, os.path.join(os.path.dirname(OUT_DIR), "badges.json"))
     for f in os.listdir(OUT_DIR):                       # people who opted out or fell under the threshold
         if f.endswith(".html") and f not in keep:
             os.remove(os.path.join(OUT_DIR, f))

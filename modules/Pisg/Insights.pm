@@ -245,7 +245,7 @@ sub _insights_overview
         [ 'ov_quiet',     $hourfmt->($quiet), $self->_template_text('ov_pct_sub', pct => $pct->($qmin, $total)) ],
         [ 'ov_questions', $self->_ins_num($questions), $self->_template_text('ov_pct_lines_sub', pct => $pct->($questions, $lines)) ],
         [ 'ov_links',     $self->_ins_num($links),     $self->_template_text('ov_links_sub', distinct => $self->_ins_num($distinct)) ],
-        [ 'ov_top',       $self->_ins_esc($top),       $self->_template_text('ov_pct_lines_sub', pct => $pct->($st->{lines}{$top}, $lines)) ],
+        [ 'ov_top',       $self->_nickfull($top, $self->_ins_esc($top)),       $self->_template_text('ov_pct_lines_sub', pct => $pct->($st->{lines}{$top}, $lines)) ],
     );
     push @facts, [ 'ov_joins', $self->_ins_num($joins), '' ] if $joins;
     push @facts, [ 'ov_kicks', $self->_ins_num($kicks), '' ] if $kicks;
@@ -335,10 +335,12 @@ sub _insights_relations
         splice(@top, 5) if @top > 5;
         push @jnodes, {
             id       => $n,
+            page     => $self->_userpage_href($n),
+            badges   => [ map { [ @$_ ] } $self->_nick_badges($n, 3) ],
             lines    => 0 + $st->{lines}{$n},
             words    => 0 + ($st->{words}{$n} || 0),
             hours    => [ map { 0 + ($_ || 0) } @{ $st->{line_times}{$n} || [] }[0 .. 3] ],
-            partners => [ map { [ $_->[0], 0 + $_->[1] ] } @top ],
+            partners => [ map { [ $_->[0], 0 + $_->[1], $self->_userpage_href($_->[0]) ] } @top ],
         };
     }
     my $i18n = { map { $_ => $self->_template_text($_) } qw(
@@ -384,7 +386,7 @@ sub _insights_pairs
         my $detail = $self->_template_text('pair_line', a => $self->_ins_esc($p->{a}), b => $self->_ins_esc($p->{b}),
             ad => $ab->[0], am => $ab->[1], bd => $ba->[0], bm => $ba->[1], replies => $ab->[2] + $ba->[2]);
         _html('<tr><td class="' . ($i == 1 ? 'hirankc' : 'rankc') . '" align="left">' . $i . '</td>'
-            . '<td class="hicell"><b>' . $self->_ins_esc($p->{a}) . '</b> &harr; <b>' . $self->_ins_esc($p->{b}) . '</b></td>'
+            . '<td class="hicell"><b>' . $self->_nickfull($p->{a}, $self->_ins_esc($p->{a})) . '</b> &harr; <b>' . $self->_nickfull($p->{b}, $self->_ins_esc($p->{b})) . '</b></td>'
             . '<td class="hicell"><div class="bar"><span style="width:' . ($wid || 1) . '%"></span></div> ' . $self->_ins_num($p->{w}) . '</td>'
             . '<td class="hicell small">' . $detail . '</td></tr>');
     }
@@ -440,7 +442,7 @@ sub _insights_roles
     _html('<div class="cardgrid">');
     for my $ro (@roles) {
         _html('<div class="minicard"><span class="mc-title">' . $self->_template_text($ro->[0]) . '</span>'
-            . '<span class="mc-name">' . $self->_ins_esc($ro->[1]) . '</span>'
+            . '<span class="mc-name">' . $self->_nickfull($ro->[1], $self->_ins_esc($ro->[1])) . '</span>'
             . '<span class="mc-desc">' . $self->_template_text($ro->[0] . '_d') . '</span>'
             . '<span class="mc-value">' . $ro->[2] . '</span></div>');
     }
@@ -477,7 +479,7 @@ sub _insights_personalities
         my ($from, $to) = ($bk * 6, $bk * 6 + 5);
         _html('<div class="minicard t' . $bk . '"><span class="mc-title">' . $self->_template_text($names[$bk]) . '</span>'
             . '<span class="mc-desc">' . $self->_template_text('per_range', from => $from, to => $to) . '</span><ol class="mc-list">'
-            . join('', map { '<li><b>' . $self->_ins_esc($_->[0]) . '</b> <span>' . sprintf('%.0f', $_->[1]) . '%</span></li>' } @{ $cols[$bk] })
+            . join('', map { '<li><b>' . $self->_nickfull($_->[0], $self->_ins_esc($_->[0])) . '</b> <span>' . sprintf('%.0f', $_->[1]) . '%</span></li>' } @{ $cols[$bk] })
             . '</ol></div>');
     }
     _html('</div>');
@@ -538,7 +540,7 @@ sub _insights_signature
         my ($word, $uses, $share) = @{ $sig->{$n} };
         $i++;
         _html('<tr><td class="' . ($i == 1 ? 'hirankc' : 'rankc') . '" align="left">' . $i . '</td>'
-            . '<td class="hicell"><b>' . $self->_ins_esc($n) . '</b></td>'
+            . '<td class="hicell"><b>' . $self->_nickfull($n, $self->_ins_esc($n)) . '</b></td>'
             . '<td class="hicell sigword">' . $self->_ins_esc($word) . '</td>'
             . '<td class="hicell">' . $self->_ins_num($uses) . '</td>'
             . '<td class="hicell"><div class="bar"><span style="width:' . $share . '%"></span></div> ' . $share . '%</td></tr>');

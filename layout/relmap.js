@@ -273,7 +273,13 @@
     focusSelection();
     var n = nodes[i];
     info.textContent = "";
-    info.appendChild(html("h4", "ri-title", n.id));
+    var title = html("h4", "ri-title");
+    if (n.page) { var pa = html("a", "ri-page", n.id); pa.href = n.page; title.appendChild(pa); }
+    else title.appendChild(document.createTextNode(n.id));
+    (n.badges || []).forEach(function (b) {
+      var s = html("span", "nb"); s.innerHTML = b[0]; s.title = b[1]; title.appendChild(document.createTextNode(" ")); title.appendChild(s);
+    });
+    info.appendChild(title);
     info.appendChild(html("p", "ri-meta", num(n.lines) + " " + T.rel_lines + " · " + num(n.words) + " " + T.rel_words));
     info.appendChild(html("p", "ri-meta", T.rel_active + " " + (T[BUCKETS[n.t]] || "")));
     if (n.partners && n.partners.length) {
@@ -288,6 +294,7 @@
           b.addEventListener("click", function () { selectNode(idx); });
           li.appendChild(b);
         } else li.appendChild(document.createTextNode(p[0]));
+        if (p[2]) { var pl = html("a", "ri-prof", "↗"); pl.href = p[2]; pl.title = p[0]; li.appendChild(document.createTextNode(" ")); li.appendChild(pl); }
         li.appendChild(html("span", "ri-num", num(p[1])));
         ul.appendChild(li);
       });
