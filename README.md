@@ -25,7 +25,7 @@ reads the logfiles and writes a good-looking web page. No database, no server, n
 
 ---
 
-## 🚀 Setup in 4 steps
+## 🚀 Setup in 5 steps
 
 ### 1. Install Perl
 
@@ -59,7 +59,74 @@ git clone https://github.com/PISG/pisg.git
 cd pisg
 ```
 
-### 3. Run the guided setup
+### 3. Turn on logging
+
+pisg reads logs, so your IRC program has to write them first. Using a plain IRC client (irssi, WeeChat, HexChat, mIRC)?
+Switch its logging on and carry on to step 4. For **eggdrop** and **ZNC** the settings that matter are below.
+
+#### Eggdrop
+
+Put this in `eggdrop.conf`. One `logfile` line per channel, and the flags are what pisg needs to count chat, joins, parts, kicks and modes:
+
+```tcl
+# one log per channel; j = joins/parts/quits/nicks, p = public chat, k = kicks/bans/modes
+logfile jpk #yourchannel "logs/yourchannel"
+
+set max-logs 20
+set max-logsize 0
+set raw-log 0
+
+# a timestamp on every line, in the format pisg reads
+set log-time 1
+set timestamp-format {[%H:%M:%S]}
+
+# keep every day instead of only the current log, and name the files so they sort by date
+set keep-all-logs 1
+set logfile-suffix ".%Y%m%d"
+set switch-logfiles-at 300
+```
+
+Then `.rehash` the bot (or restart it). With these lines the logs come out as `logs/yourchannel.20261204`, one file per day.
+Point pisg at the folder in `pisg.cfg`:
+
+```
+<channel="#yourchannel">
+    LogDir = "/path/to/eggdrop/logs/"
+    LogPrefix = "yourchannel."
+    Format = "eggdrop"
+    Maintainer = "you"
+</channel>
+```
+
+- `logfile-suffix ".%Y%m%d"` matters: it makes the files sort in date order, so pisg reads them oldest to newest. The default suffix does not.
+- Without `keep-all-logs 1` eggdrop deletes old logs and your stats only ever cover the last few days.
+- `set log-time 1` and the `timestamp-format` give every line the `[HH:MM:SS]` stamp pisg reads. Keep them on.
+- Run pisg as the same user as the bot, or make sure it can read the `logs/` folder.
+- A bot that must not log a channel just gets no `logfile` line for it.
+
+#### ZNC
+
+Load the log module with `-sanitize`, so colours and bold codes stay out of the logs:
+
+```
+/msg *status loadmod log -sanitize
+```
+
+ZNC then writes one folder per channel and one file per day, under its data folder (`~/.znc/` on Linux). Replace `YOURUSER` and `NETWORK` below, and use the `energymech` format:
+
+```
+<channel="#yourchannel">
+    LogDir = "/home/YOURUSER/.znc/users/YOURUSER/moddata/log/NETWORK/#yourchannel/"
+    Format = "energymech"
+</channel>
+```
+
+- `perl setup.pl` knows these paths, for the user, network and global module scopes, and fills them in for you.
+- Joins, quits and nick changes are logged by default. If they are off, turn them on with `/msg *log Set joins true`, `/msg *log Set quits true` and `/msg *log Set nickchanges true` (ZNC 1.7 or newer).
+- `/msg *log ListRules` shows what is logged. ZNC logs private messages too, unless you restrict it with `/msg *log SetRules`. Keep queries out of any logs that feed public stats.
+- ZNC only logs while it is connected to the network. Logs from before you loaded the module do not exist.
+
+### 4. Run the guided setup
 
 ```
 perl setup.pl
@@ -69,7 +136,7 @@ It finds the IRC logs already on your computer, asks a few questions, writes `pi
 and explains how to keep it up to date and where to host it for free. It never overwrites an existing `pisg.cfg`.
 Want to look first? `perl setup.pl --dry-run` shows what it would do and changes nothing.
 
-### 4. Run pisg
+### 5. Run pisg
 
 ```
 perl pisg
@@ -94,14 +161,6 @@ Prefer to do it yourself? Two ways:
   ```
 
   `perl pisg --help` lists every option. A setting on the command line overrides the same one in `pisg.cfg`.
-
-### Using ZNC?
-
-Turn on clean logs, so pisg can read them (replace `YOURUSER`):
-
-```
-/msg *status loadmod log -sanitize /home/YOURUSER/.znc/users/YOURUSER/moddata/log/$NETWORK/$WINDOW.log
-```
 
 ---
 
